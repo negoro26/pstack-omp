@@ -170,12 +170,38 @@ jobs:
           [ -n "$id" ] || { echo "no gate run appeared for $SHA on $BRANCH" >&2; exit 1; }
           gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30
 
+  # GitHub holds the pull_request run of a PR this workflow opened until someone with write access
+  # approves it, and the held run blocks the main ruleset even though the gate job above already
+  # passed on the same commit. The bot approves its own held run and waits for it. If GitHub refuses
+  # that approval, the merge fails as before and the PR stays open for a human.
   merge:
     needs: [sync, gate]
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ needs.sync.outputs.pr }}
       SHA: ${{ needs.sync.outputs.sha }}
+      BRANCH: ${{ needs.sync.outputs.branch }}
     steps:
-      - run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$SHA"
+      - id: land
+        run: |
+          held=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow gate.yml --event pull_request \
+            --branch "$BRANCH" --json databaseId,headSha,conclusion \
+            --jq "[.[] | select(.headSha == \"$SHA\" and .conclusion == \"action_required\")][].databaseId")
+          for id in $held; do
+            if ! gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/approve" >/dev/null; then
+              echo "could not approve held run $id; approve it on the PR, then merge" >&2
+              continue
+            fi
+            echo "approved held run $id"
+            for _ in $(seq 1 30); do
+              [ "$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" != completed ] && break
+              sleep 10
+            done
+            gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30
+          done
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$SHA"

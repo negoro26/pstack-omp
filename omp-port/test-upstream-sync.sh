@@ -37,6 +37,8 @@ for id in plan build; do
 	bun -e "$EXTRACT" -- "$WF" sync "$id" "$WORK/$id.sh" >"$WORK/$id.shell" ||
 		{ echo "FAIL extracting sync.$id from $WF" >&2; exit 1; }
 done
+bun -e "$EXTRACT" -- "$WF" merge land "$WORK/land.sh" >"$WORK/land.shell" ||
+	{ echo "FAIL extracting merge.land from $WF" >&2; exit 1; }
 
 mkdir -p "$WORK/bin" "$WORK/port"
 cat >"$WORK/bin/gh" <<'EOF'
@@ -57,6 +59,19 @@ while [ $# -gt 0 ]; do
 	shift
 done
 case $sub in
+"run list")
+	jq -r "$filter" "$FIX/runs.json"
+	;;
+"api -X")
+	[ ! -e "$FIX/approve-fails" ] || { echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; }
+	;;
+"run view")
+	echo in_progress
+	;;
+"run watch")
+	[ ! -e "$FIX/watch-fails" ] || { echo "run 41 failed" >&2; exit 1; }
+	;;
+"pr merge") ;;
 "pr list")
 	jq -c --arg s "$state" --arg h "$head" \
 		'[.[] | select($s == "all" or (.state | ascii_downcase) == $s) | select($h == "" or .headRefName == $h)]' \
@@ -262,6 +277,48 @@ STATUS=$?
 expect "exit 0" exited 0
 expect "lists drift" [ -s "$C/stdout" ]
 expect "the target is the first commit listed" [ "$(cut -c1-7 "$C/target" 2>/dev/null)" = "$(head -n1 "$C/stdout" | cut -f1)" ]
+
+held_runs() {
+	jq -n --arg s "$1" '[{databaseId: 41, headSha: $s, conclusion: "action_required"},
+		{databaseId: 42, headSha: $s, conclusion: "success"},
+		{databaseId: 40, headSha: "0000000000000000000000000000000000000000", conclusion: "action_required"}]' >"$C/runs.json"
+}
+land() { run_step land PR=https://github.com/negoro26/pstack-omp/pull/99 SHA="$BUILT" BRANCH=sync/upstream-x GITHUB_REPOSITORY=negoro26/pstack-omp; }
+called() { grep -q "$1" "$C/gh.log"; }
+never_called() { ! called "$1"; }
+
+new_case land-approves-held-run
+held_runs "$BUILT"
+land
+expect "exit 0" exited 0
+expect "approves the held run at the built commit" called "runs/41/approve"
+expect "waits for it" called "run watch 41"
+expect "lists only the gate's pull_request runs on the sync branch" called "run list --repo negoro26/pstack-omp --workflow gate.yml --event pull_request --branch sync/upstream-x"
+expect "leaves an older commit's run alone" never_called "runs/40/"
+expect "leaves a run that already finished alone" never_called "runs/42/"
+expect "merges after the approval" [ "$(grep -n 'pr merge' "$C/gh.log" | cut -d: -f1)" -gt "$(grep -n 'approve' "$C/gh.log" | cut -d: -f1)" ]
+
+new_case land-failed-held-run-blocks-merge
+held_runs "$BUILT"
+touch "$C/watch-fails"
+land
+expect "nonzero exit" failed
+expect "no merge" never_called "pr merge"
+
+new_case land-approval-refused
+held_runs "$BUILT"
+touch "$C/approve-fails"
+land
+expect "says the run needs a human" logged "could not approve held run 41"
+expect "does not watch a run it could not approve" never_called "run watch"
+expect "still tries the merge, which GitHub refuses while the run is held" called "pr merge"
+
+new_case land-no-held-run
+echo '[]' >"$C/runs.json"
+land
+expect "exit 0" exited 0
+expect "approves nothing" never_called "approve"
+expect "merges" called "pr merge"
 
 [ "$fail" -eq 0 ] && echo "PASS upstream-sync workflow steps and check"
 exit "$fail"

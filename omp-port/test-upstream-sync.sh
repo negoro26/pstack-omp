@@ -65,7 +65,13 @@ case $sub in
 "api -X")
 	[ ! -e "$FIX/approve-fails" ] || { echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; }
 	;;
-"run watch" | "run cancel" | "pr merge") ;;
+"run view")
+	echo in_progress
+	;;
+"run watch")
+	[ ! -e "$FIX/watch-fails" ] || { echo "run 41 failed" >&2; exit 1; }
+	;;
+"pr merge") ;;
 "pr list")
 	jq -c --arg s "$state" --arg h "$head" \
 		'[.[] | select($s == "all" or (.state | ascii_downcase) == $s) | select($h == "" or .headRefName == $h)]' \
@@ -287,17 +293,25 @@ land
 expect "exit 0" exited 0
 expect "approves the held run at the built commit" called "runs/41/approve"
 expect "waits for it" called "run watch 41"
+expect "lists only the gate's pull_request runs on the sync branch" called "run list --repo negoro26/pstack-omp --workflow gate.yml --event pull_request --branch sync/upstream-x"
 expect "leaves an older commit's run alone" never_called "runs/40/"
 expect "leaves a run that already finished alone" never_called "runs/42/"
-expect "merges" called "pr merge"
+expect "merges after the approval" [ "$(grep -n 'pr merge' "$C/gh.log" | cut -d: -f1)" -gt "$(grep -n 'approve' "$C/gh.log" | cut -d: -f1)" ]
 
-new_case land-cancels-when-approval-refused
+new_case land-failed-held-run-blocks-merge
+held_runs "$BUILT"
+touch "$C/watch-fails"
+land
+expect "nonzero exit" failed
+expect "no merge" never_called "pr merge"
+
+new_case land-approval-refused
 held_runs "$BUILT"
 touch "$C/approve-fails"
 land
-expect "exit 0" exited 0
-expect "cancels the run it could not approve" called "run cancel 41"
-expect "still tries the merge" called "pr merge"
+expect "says the run needs a human" logged "could not approve held run 41"
+expect "does not watch a run it could not approve" never_called "run watch"
+expect "still tries the merge, which GitHub refuses while the run is held" called "pr merge"
 
 new_case land-no-held-run
 echo '[]' >"$C/runs.json"

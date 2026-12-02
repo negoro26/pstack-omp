@@ -220,10 +220,11 @@ for every change to `main` and forbids force-pushes and deletion.
 GitHub holds the `pull_request` run of a PR that `github.token` opened until a user with write access
 approves it, and that held run blocks the ruleset even when the dispatched checks have passed on the
 same commit. This stalled sync #60. Before it merges, the `merge` job therefore approves the held
-`gate.yml` run at the sync commit and waits for it to pass. If GitHub refuses the bot's approval, it
-cancels the run and tries the merge anyway. A sync that fails the build, `check-port.sh`, `gate.yml`,
-or that merge stays open for a human, and later runs stop at the open-PR guard until someone
-resolves it.
+`gate.yml` run at the sync commit and waits for it to pass. Whether GitHub accepts that approval from
+the workflow's own token is not documented. If it refuses, the job says so, the merge fails as before,
+and the PR waits for a human to approve the run. A sync that fails the build, `check-port.sh`,
+`gate.yml`, or that merge stays open for a human, and later runs stop at the open-PR guard until
+someone resolves it.
 
 Never substitute the `backnotprop/pstack` mirror for upstream.
 

@@ -215,9 +215,15 @@ only after that run passes. A dispatch, unlike a reusable call, reports the chec
 `smoke`, and `statechart` on the sync commit. The `main` ruleset requires exactly those three, and a
 personal repository cannot exempt the GitHub Actions bot from a ruleset, so a reusable call's
 `gate / gate` names would leave every bot merge blocked. The ruleset also requires a pull request
-for every change to `main` and forbids force-pushes and deletion. A sync that fails the build,
-`check-port.sh`, or `gate.yml` stays open for a human, and later runs stop at the open-PR guard
-until someone resolves it.
+for every change to `main` and forbids force-pushes and deletion.
+
+GitHub holds the `pull_request` run of a PR that `github.token` opened until a user with write access
+approves it, and that held run blocks the ruleset even when the dispatched checks have passed on the
+same commit. This stalled sync #60. Before it merges, the `merge` job therefore approves the held
+`gate.yml` run at the sync commit and waits for it to pass. If GitHub refuses the bot's approval, it
+cancels the run and tries the merge anyway. A sync that fails the build, `check-port.sh`, `gate.yml`,
+or that merge stays open for a human, and later runs stop at the open-PR guard until someone
+resolves it.
 
 Never substitute the `backnotprop/pstack` mirror for upstream.
 

@@ -8,6 +8,18 @@ REPO_ROOT=$(cd "$PORT_DIR/.." && pwd -P)
 CANON="${CANON:-/tmp/cursor-plugins}"
 RULES="${RULES:-$PORT_DIR/rules.sed}"
 UPSTREAM_URL=https://github.com/cursor/plugins
+# GitHub answers anonymous git traffic from shared CI runners with HTTP 429, which fails the gate on
+# a correct tree. With GH_TOKEN set, as CI sets it, every git command in this process sends it to
+# the upstream URL only: the clone, each fetch, and the lazy blob downloads a blob:none `git archive`
+# makes. The config lives in the environment, so the token is never written to $CANON/.git/config.
+if [ -n "${GH_TOKEN:-}" ] && [ -z "${PORT_UPSTREAM_AUTH:-}" ]; then
+	export PORT_UPSTREAM_AUTH=1
+	_n=${GIT_CONFIG_COUNT:-0}
+	export "GIT_CONFIG_KEY_$_n=http.$UPSTREAM_URL.extraheader"
+	export "GIT_CONFIG_VALUE_$_n=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+	export GIT_CONFIG_COUNT=$((_n + 1))
+	unset _n
+fi
 
 PAT_SLUG='\b(claude-[a-z0-9.-]+|gpt-[0-9][a-z0-9.-]*|grok-[a-z0-9.-]+|gemini-[a-z0-9.-]+|opus-[a-z0-9.-]+)\b'
 PAT_CAPS='omp (has no|does not support|cannot|lacks) [A-Za-z`_.:-]+'

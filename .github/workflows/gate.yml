@@ -17,6 +17,9 @@ on:
 jobs:
   gate:
     runs-on: ubuntu-latest
+    env:
+      # Lets omp-port/lib.sh authenticate its upstream fetches; see the comment there.
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2

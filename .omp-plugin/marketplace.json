@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "pstack, poteto's engineering methodology for Cursor, ported to oh-my-pi. Model and provider agnostic.",
-    "version": "0.15.5100"
+    "version": "0.15.5101"
   },
   "plugins": [
     {
       "name": "pstack",
       "description": "61 skills, 22 playbooks, 24 principles, the poteto-mode pin, and two agents. Upstream cursor/plugins pstack 0.15.51 at aa9d1df.",
-      "version": "0.15.5100",
+      "version": "0.15.5101",
       "category": "development",
       "license": "MIT",
       "source": "./plugins/pstack"

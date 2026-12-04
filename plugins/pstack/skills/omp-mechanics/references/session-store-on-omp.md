@@ -1,8 +1,7 @@
 # The omp session store on disk
 
 Amends **recall, reflect, eval, session-pickup, show-me-your-work, automate-me** in `SKILL.md`. Read
-this before globbing for a transcript. Every path below came off a live store, so list a real bucket
-before trusting this file after an upgrade.
+this before globbing for a transcript.
 
 ## The root
 
@@ -20,8 +19,7 @@ it once instead of hardcoding it.
 
 The process environment is not the whole input. omp fills each variable that is unset or empty
 from four `.env` files, and the first file that sets it wins. The process environment beats all
-four. Every fact here came off `get_state.sessionFile` in a throwaway `HOME`, so rerun the probe at
-the end of this section after an upgrade rather than trusting the list.
+four.
 
 1. The launch cwd's own `.env`. A parent directory's or the git root's is not read.
 2. The active agent directory's `.env`. That directory stays put under an existing
@@ -60,7 +58,7 @@ The cwd is the launch directory, not its git root. A session started in `/home/y
 `-proj-src`, and one in `/srv/a/src` in `--srv-a-src--`, beside the project's own bucket.
 
 Two distinct paths that encode identically share one bucket unless the live runtime separates them.
-Probe the current store after an upgrade. Older stores may contain a short-lived hashed form,
+Older stores may contain a short-lived hashed form,
 `<scope>-<basename>-<sha256>`, which is migrated back to path-encoded names on access.
 
 ## Transcripts outside the buckets
@@ -70,7 +68,7 @@ write wherever they point. omp lists each such transcript in `custom-session-fil
 active agent directory, or under `$XDG_STATE_HOME/omp` when that exists, so each profile keeps its
 own list. One file per session holds one absolute transcript path with no newline. omp writes it
 when the session starts, before any message. Under a `$HOME` reached through a symlink it lists
-bucket transcripts there too. Measured in a throwaway `HOME`, so list a real one after an upgrade.
+bucket transcripts there too.
 
 To find every transcript of a project, read its buckets in every store, `~/.omp/agent` and each
 `~/.omp/profiles/<name>/agent`, then every path those lists name. A listed file that is gone was

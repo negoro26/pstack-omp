@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Drives the pstack plugin inside a real, isolated omp TUI. ../SKILL.md is the workflow.
+# ../SKILL.md is the workflow.
 #
 #   control-pstack launch <run> [-- <extra omp flags>]
 #   control-pstack doctor <run>
@@ -34,8 +34,7 @@ note() { mkdir -p "$evidence" && printf '%s\t%s\n' "$(date -Is)" "$*" >>"$eviden
 pane() { tm capture-pane -t omp -p -J -S -; }
 omp_pid() { tm display-message -p -t omp '#{pane_pid}'; }
 
-# Every process this run started carries the scratch HOME, omp's worker daemons included, and no
-# other process on the host can.
+# The scratch HOME in the environment marks this run's processes, worker daemons included.
 ours() {
 	local p
 	for p in /proc/[0-9]*; do
@@ -44,8 +43,7 @@ ours() {
 	return 0
 }
 
-# Pane text accumulates, so a pattern from an earlier turn would satisfy a plain grep at once. A wait
-# succeeds only when the pane holds more matching lines than it did when the last press was sent.
+# Pane text accumulates: succeed only when matches exceed the count at the last press.
 matches() { grep -cE -- "$1" || true; }
 wait_for() {
 	local ere=$1 limit=$2 waited=0 before=0

@@ -46,8 +46,6 @@ read_pin() {
 	printf '%s\n' "$p"
 }
 
-# The path-filtered history is the only history that matters here. A monorepo head that never
-# touched pstack/ is not a syncable target and the next run could not find it as a pin.
 pstack_log() {
 	gh api "repos/cursor/plugins/commits?path=pstack&sha=main&per_page=100" \
 		--jq '.[] | [.sha, .sha[0:7], (.commit.author.date|split("T")[0]), (.commit.message|split("\n")[0])] | @tsv'
@@ -62,8 +60,7 @@ commits_since() {
 	[ -z "$out" ] || printf '%s\n' "$out"
 }
 
-# The temp file lives in the git directory, so a run killed mid-write cannot leave it where
-# `git add -A plugins/pstack` stages it.
+# temp file in the git dir: a killed run must not leave it where `git add -A plugins/pstack` stages it
 write_json() {
 	local path="$1" tmp
 	shift
@@ -74,20 +71,13 @@ write_json() {
 	}
 }
 
-# Build at <sha>, install it, refresh the derived fields, and stage everything. A sync writes its
-# target, starting pin, and starting revision to SYNC_MARKER before it replaces the tree and
-# removes the marker once everything is staged. A run that stops in between, killed or not,
-# leaves the marker, and cmd_sync reruns the build from those inputs.
 do_build() {
 	local sha="$1" pin="$2" move="$3" up base rev version work n p k
 	ensure_canon "$sha" "$pin" || die "no canonical checkout at $CANON and cloning $UPSTREAM_URL failed"
-	# Read before the worktree changes, so a lazy blob fetch that fails cannot strand a
-	# rebuilt tree next to an unwritten version.
+	# before the worktree changes: a failed lazy blob fetch must not strand a rebuilt tree
 	up=$(upstream_version "$sha")
 	base=$(read_release) || die "fix $RELEASE_FILE before building"
 	rev=$base
-	# Upstream lands several commits under one version, so a pin move within it changes what ships
-	# under a version omp already has, and it takes the next revision like a port-only release.
 	if [ "$move" = yes ]; then
 		if [ "$(upstream_version "$pin")" = "$up" ]; then rev=$((rev + 1)); else rev=0; fi
 	fi
@@ -115,8 +105,6 @@ do_build() {
 	printf '\npin      %s -> %s\nversion  %s, upstream %s at port revision %s\ncounts   %s skills, %s playbooks, %s principles\nchanged  %s files under plugins/pstack\n' \
 		"${pin:0:7}" "$(cut -c1-7 "$PIN_FILE")" "$version" "$up" "$rev" "$n" "$p" "$k" \
 		"$(git status --porcelain -- plugins/pstack | wc -l)"
-	# A slug the tiered rules never named still comes out model-agnostic, but it is worth a
-	# tiered rule that names the right capability instead of the generic replacement.
 	untiered_slugs "$sha" | sed 's/^/untiered /'
 }
 
@@ -129,12 +117,7 @@ cmd_sync() {
 	grep -qxF "$target" <<<"$touched" ||
 		die "target $target does not touch pstack/, the pin must be a commit that touched pstack/"
 	[ ! -f "$SYNC_MARKER" ] || read -r marked from base head <"$SYNC_MARKER" || true
-	# An interrupted sync never commits, so a marker written at another HEAD belongs to a sync that
-	# was finished or abandoned by hand and says nothing about this tree.
 	[ "$head" = "$(git rev-parse HEAD)" ] || marked=''
-	# A marker for this target means an earlier run stopped after it began replacing the tree. The
-	# tree is that run's partial output and the pin and RELEASE may already have moved, so neither
-	# the dirty check nor the pin says anything about this run.
 	if [ "$marked" = "$target" ]; then
 		printf 'sync-upstream: finishing the interrupted sync to %s\n' "$target" >&2
 		printf '%s\n' "$base" >"$RELEASE_FILE"
@@ -145,8 +128,6 @@ cmd_sync() {
 		printf 'sync-upstream: already at %s, nothing to do\n' "$target"
 		return 0
 	fi
-	# Only the built tree is destroyed by a sync, and owned paths are carried across it, so an
-	# uncommitted owned file or an edit anywhere else is not a reason to refuse.
 	bad=$(git status --porcelain -z --no-renames --untracked-files=all -- plugins/pstack/skills plugins/pstack/agents |
 		while IFS= read -r -d '' p; do
 			p=${p:3}
@@ -170,11 +151,7 @@ cmd_rebuild() {
 	do_build "$pin" "$pin" no
 }
 
-# A commit touching an owned path never reaches the tree, because the build restores that path
-# from HEAD after reinstalling upstream. Such a commit does touch pstack/, so it appears in the
-# drift list with nothing marking it as skipped, and a maintainer reads that list as a complete
-# account of what upstream changed. This reports the gap per owned path. stderr, not stdout,
-# because check's stdout is the drift list and an empty one means no drift.
+# stderr, because check's stdout is the drift list and empty means no drift
 shadowed_report() {
 	local pin="$1" rel n prog pindate
 	pindate=$(gh api "repos/cursor/plugins/commits/$pin" --jq '.commit.committer.date' 2>/dev/null || true)
@@ -183,8 +160,6 @@ shadowed_report() {
 		return 0
 	fi
 	prog=$(printf 'length as $n | if $n == 0 then "no-upstream-path" else (map(select(.commit.committer.date > "%s")) | length) end' "$pindate")
-	# owned_paths is the one parser for owned.txt; a comment-format change must not desync
-	# the build's list from this one.
 	owned_paths | while read -r rel; do
 		[ -n "$rel" ] || continue
 		if ! n=$(gh api "repos/cursor/plugins/commits?path=pstack/$rel&sha=main&per_page=100" --jq "$prog" 2>/dev/null </dev/null); then

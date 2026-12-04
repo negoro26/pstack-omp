@@ -19,7 +19,7 @@ Every directory under `plugins/pstack/skills/` registers in omp as a `/skill:<na
 Preconditions:
 
 - `$C launch skills-<n>` succeeded and `$C doctor skills-<n>` prints no `FAIL`.
-- `ls plugins/pstack/skills | wc -l` gives the expected skill count. It was 60 at pin `519d36a`.
+- `ls plugins/pstack/skills | wc -l` gives the expected skill count.
 
 - **Register every skill.** Run `OMP_SMOKE_REQUIRED=1 bun omp-port/smoke-plugin.mjs 2>&1 | tee "$($C evidence skills-<n>)/smoke.txt"`. Exit code `0` and stdout reads `smoke-plugin: PASS  omp/<version>: <N>/<N> skills registered`, where `<N>` equals the directory count.
 - **Autocomplete.** Type a prefix. Run `$C type skills-<n> '/skill:create-verif'`, then `$C wait skills-<n> 'skill:create-verification-skil'` and `$C capture skills-<n> skill-commands.skill-autocomplete`. The pane lists `skill:create-verification-skil`, `skill:create-formal-verificati`, and `skill:maintain-verification-sk`, each with its description.
@@ -34,4 +34,3 @@ Preconditions:
 - `C-u` does not clear the editor. `C-c` does. Typing over a stale draft concatenates the two commands.
 - The smoke script runs whichever `omp` is first on PATH, not `VERIFY_OMP_BIN`.
 - The scratch HOME holds no other skills, so every `/skill:` entry comes from the plugin under test. Keep `--no-extensions` and the scratch HOME even when a skill seems missing.
-- The skill count changes with each upstream sync. Compare against `ls plugins/pstack/skills`, not a remembered number.

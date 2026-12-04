@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Runs the `plan` and `build` steps of .github/workflows/upstream-sync.yml the way a Linux runner
-# does, under the shell the workflow declares, against stubbed gh, git, and port scripts. Also runs
-# `sync-upstream.sh check` against a gh whose upstream moves between calls. No network.
+# Runs the `plan` and `build` steps of .github/workflows/upstream-sync.yml as a Linux runner does, against stubbed gh, git, and port scripts, plus `sync-upstream.sh check` against a gh whose upstream moves between calls. No network.
 #
 # Usage: bash omp-port/test-upstream-sync.sh
 set -uo pipefail
@@ -132,7 +130,6 @@ cat >"$WORK/port/sync-upstream.sh" <<'EOF'
 EOF
 echo 'exit 0' >"$WORK/port/check-port.sh"
 
-# Starts case <name> in $C: upstream at the pin, no PRs, no remote branches.
 new_case() {
 	C="$WORK/case-$1"
 	NAME=$1
@@ -148,14 +145,12 @@ new_case() {
 	echo '[]' >"$C/prs.json"
 }
 
-# Sets upstream's pstack history after the pin, newest first, and its head to the first sha.
 drift() {
 	local s
 	printf '%s\n' "$1" >"$C/head"
 	for s; do printf '%s\t2026-11-08\tupstream %s\n' "${s:0:7}" "${s:0:7}"; done >"$C/commits"
 }
 
-# Runs workflow step <id> in case $C with extra env assignments, recording $STATUS.
 run_step() {
 	local id=$1 shell
 	shift

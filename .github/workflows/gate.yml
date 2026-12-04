@@ -2,23 +2,17 @@ name: gate
 
 on:
   pull_request:
-    # `edited` is load-bearing for a stacked port: merging by retargeting each PR's base to main
-    # fires that activity type, and with the default set the one change that invalidates a gate run
-    # is the change that leaves the gate unrun, so the pre-retarget green reads as evidence for the
-    # post-retarget state. Folded in from the CI-guards change so both land in one file hunk.
+    # `edited` fires when a base is retargeted to main, which the default types miss.
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
-  # upstream-sync dispatches this on its sync branch. A dispatched run reports `gate`, `smoke`, and
-  # `statechart` under the same names as a pull request run, so the main ruleset's required checks
-  # cover bot syncs too. A reusable call would report `gate / gate` and never satisfy them.
+  # A reusable call would report `gate / gate` and never satisfy the required checks; a dispatch reports the plain names.
   workflow_dispatch:
 
 jobs:
   gate:
     runs-on: ubuntu-latest
     env:
-      # Lets omp-port/lib.sh authenticate its upstream fetches; see the comment there.
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -26,9 +20,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - name: Shell syntax
-        # One bash -n per file, in a loop. `bash -n a.sh b.sh` parses a.sh and passes b.sh through as
-        # a positional parameter, so the single-command form checks exactly one file and reports
-        # success for the rest, which is worse than no step: it looks like every script is covered.
+        # `bash -n a.sh b.sh` parses only a.sh, so loop.
         run: |
           for f in $(git ls-files '*.sh'); do
             echo "::group::$f"
@@ -55,9 +47,6 @@ jobs:
         run: bun test ./extensions
 
   smoke:
-    # A real omp loads plugins/pstack through -e, `omp plugin link`, and a local marketplace install,
-    # and runs scripted turns: every skill registers, the pinned prompt names poteto-mode, and
-    # pstackpolicy refuses a force-push to main and `gh pr merge` still reaches gh. omp-port/smoke-plugin.mjs names each check.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -66,10 +55,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - name: Install pinned omp
-        # can1357/oh-my-pi release v18.14.1, asset omp-linux-x64, sha256
-        # 02d76a0cfeee473ffa387f50cf0378b0de1c44684c83e67ca27ba4d717cfb0d0. That is the digest
-        # `gh release view v18.14.1 -R can1357/oh-my-pi --json assets` reports for the asset and the
-        # sha256 of the downloaded file, checked 2026-10-31. A bump changes the tag and the digest together.
+        # OMP_SHA256 is the digest of asset omp-linux-x64 in can1357/oh-my-pi release OMP_TAG; bump both together.
         env:
           OMP_TAG: v18.14.1
           OMP_SHA256: 02d76a0cfeee473ffa387f50cf0378b0de1c44684c83e67ca27ba4d717cfb0d0
@@ -100,5 +86,4 @@ jobs:
       - name: Install test dependencies
         run: npm install --no-package-lock
       - name: Statechart tests
-        # The cases that need TLC skip, because the runner sets no TLA2TOOLS.
         run: npm test

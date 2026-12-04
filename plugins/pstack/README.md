@@ -1,7 +1,6 @@
 # pstack for oh-my-pi
 
-Lauren Tan's pstack methodology, ported to omp. The full pstack skill set with its playbooks and
-principle leaves, the `poteto-mode` pin, and the `poteto-agent` and `comment-sicko` agents.
+Lauren Tan's pstack methodology, ported to omp: the pstack skills, the `poteto-mode` pin, and the `poteto-agent` and `comment-sicko` agents.
 Every skill but `omp-mechanics` and `pstack-omp` is built from upstream. Those two are port-owned.
 
 ## Install
@@ -12,7 +11,7 @@ Every skill but `omp-mechanics` and `pstack-omp` is built from upstream. Those t
 ```
 
 That loads every skill and both extensions, `potetomode` and `pstackpolicy`. The two agents are optional.
-On omp 18.1.13 a marketplace plugin's `agents/` directory is scanned only through the
+A marketplace plugin's `agents/` directory is scanned only through the
 `claude-plugins` discovery provider, and enabling that provider also loads every Claude Code
 plugin cached under `~/.claude/plugins`. Link the agents into omp's native root instead:
 
@@ -28,8 +27,6 @@ moves the agents with it. Check with a fresh session:
 ```
 omp -p --no-session --thinking off "Do not call any tool. List every agent name in the task tool's Available Agents section."
 ```
-
-Use these optional agents only when the live roster lists them; otherwise the adapter maps the role to an available worker.
 
 Then `/poteto-mode on`, or `alt+shift+t`, or `omp -p --poteto '...'` for headless runs.
 
@@ -66,7 +63,7 @@ extension does not enforce the playbooks and is no sandbox. It reads only model-
 string concatenation inside a cell matches no rule. A push's refspecs end at its own command, a
 comment ends at its newline whatever quotes it holds, a redirection target is not a refspec, and
 each line of a heredoc body is checked as a command, because a shell may run it.
-`PORTING.md`'s "What omp can actually stop" carries the measurement behind it.
+`PORTING.md` "What omp can actually stop" has the measurement.
 
 ## What this plugin does not enforce
 

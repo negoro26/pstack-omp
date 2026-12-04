@@ -273,6 +273,10 @@ mutate_cloud_vm() {
 	printf '\nRun workers on a new cloud VM unless the work needs this machine.\n' >>"$FIXTURE/skills/poteto-mode/worker.md"
 }
 
+mutate_project_cursor_path() {
+	printf '\nAudit `AGENTS.md` and `.cursor/rules/**` before you prune.\n' >>"$FIXTURE/skills/poteto-mode/worker.md"
+}
+
 mutate_swallow_row_plain_rule() {
 	append "$PORT_FIXTURE/swallow.tsv" "s#which each get their own machine#"$'\t'"$(printf '' | sha256sum | cut -d' ' -f1)"$'\tnot a wildcard rule'
 }
@@ -421,6 +425,7 @@ start_case 'generalPurpose agent' 'runtime per-call-model' '' contracts mutate_g
 start_case 'capitalised Task tool' 'cursor tool names' '' contracts mutate_task_tool
 start_case 'cursor transcript layout' 'runtime history-layout' '' contracts mutate_transcript_layout
 start_case 'cloud VM residue' 'cursor residue' 'skills/poteto-mode/worker.md:' contracts mutate_cloud_vm
+start_case 'project .cursor path residue' 'cursor residue' 'skills/poteto-mode/worker.md:' contracts mutate_project_cursor_path
 start_case 'guide prototype playbook' 'guide claims' '' contracts mutate_guide_playbook
 start_case 'guide feature map' 'guide claims' 'feature map' contracts mutate_guide_feature_map
 start_case 'readonly after another' 'readonly posture' 'another readonly' contracts mutate_readonly_another

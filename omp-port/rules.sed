@@ -302,6 +302,9 @@ s#For each candidate, read the first JSONL line and check that `message\.content
 s#~/\.cursor/skills/#~/.omp/agent/skills/#g
 s#\.cursor/skills/#.omp/skills/#g
 s#, or plugin-installed paths under `~/\.cursor/plugins/`#, or plugin-installed paths under `~/.omp/plugins/node_modules/`#g
+# Cursor's project rules glob -> omp's project rules, which load from .omp/rules/*.{md,mdc}. Kept to
+# the glob so the pstack-models.mdc rules below still see their own path.
+s#(^|[^~/])\.cursor/rules/\*\*#\1.omp/rules/**#g
 # Cursor's worktree path convention -> whatever path the local tool manages.
 s#misses one that lives at `\.cursor/worktrees/myrepo/x`#misses one that lives at a tool-managed path like `.worktrees/myrepo/x`#
 # Cursor's pinned-chat sidebar -> omp's live roster plus the session store.
@@ -337,7 +340,7 @@ s#an exact discovered (why investigators|why synthesizer|interrogate reviewers|s
 # ("one blinded judge", "one owner per PR") and a word-level match split it.
 s#(Spawn one explainer that explores and explains in one pass, built from `references/explainer-prompt\.md` without the explorer-findings section\.)#\1 Start it in one `task` call with one item in `tasks[]` and the required shared `context`.#
 s#(spawn one explainer with `references/explainer-prompt\.md` and every explorer's findings filled in\.)#\1 Start it in one `task` call with one item in `tasks[]` and the required shared `context`.#
-s#(\*\*Spawn one blinded judge\*\* on a different model family per the \*\*arena\*\* skill's Phase C\.)#\1 Start it in one `task` call with one item in `tasks[]` and the required shared `context`.#
+s#(\*\*Grade deterministically first, then spawn one blinded judge\*\* from a vendor other than yours, per the \*\*arena\*\* skill's Phase C \(skip the judge when deterministic checks decide the outcome\)\.)#\1 Start it in one `task` call with one item in `tasks[]` and the required shared `context`.#
 # Owners run in parallel off trunk (step 3 of the same playbook), so they start together in one
 # batch.
 s#\*\*Spawn one owner per PR, and keep its work#**Spawn one owner per PR, all in one `task` call with one item per PR in `tasks[]` and the required shared `context`, and keep its work#

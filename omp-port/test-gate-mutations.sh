@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Each case breaks one thing in its own copy of the tree and the port files, runs check-port.sh on
-# that copy, and expects one named check to FAIL on it. A case that passes, or fails some other
-# check, fails the harness. A case with no label is a change the gate must accept, and it fails the
-# harness by failing the gate. Cases run in parallel, one directory each.
+# Each case breaks one thing in a copy of the tree and port files, runs check-port.sh on it, and expects one named check to FAIL.
+# A case with no label is a change the gate must accept. Cases run in parallel, one directory each.
 set -uo pipefail
 
 PORT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -11,16 +9,13 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 PIN=$(tr -d '[:space:]' <"$PORT_DIR/UPSTREAM")
-# An earlier pin. `target builds` only runs when the target differs from the pin, and any upstream
-# sha whose text differs from the pin's will do.
+# `target builds` only runs when the target differs from the pin.
 OLD_TARGET=519d36aa98955bf680db01bcde5fdfba686dc901
 export CANON
 fail=0
 ncase=0
 
-# Runs the gate on case directory <dir>, the way the outer gate would but nested, so it skips this
-# harness and the worktree audit. A contracts run reads the case's copy of the tree; a full run
-# reads the real tree, because the counts and the docs it checks sit outside the plugin root.
+# nested gate run: skips this harness and the worktree audit; a full run reads the real tree.
 run_gate() {
 	local mode=$1 dir=$2 only="" root="" patches="$PORT_DIR/patches" path="$PATH"
 	shift 2
@@ -34,9 +29,6 @@ run_gate() {
 		bash "$PORT_DIR/check-port.sh" "$@"
 }
 
-# The release version check compares the repository against the commit HEAD lands on. Each case
-# gets a repository holding the files that check reads, committed once as the base and again after
-# the mutation, so HEAD's parent is the base.
 fixture_git() {
 	git -C "$REPO_FIXTURE" -c init.defaultBranch=main -c user.name=gate -c user.email=gate@localhost \
 		-c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"
@@ -86,9 +78,7 @@ start_case() {
 	fi
 }
 
-# 0 when <label> printed FAIL and, given a <needle>, one of its violation lines contains it. Every
-# label prints on a PASS run too, so a bare substring match would accept a mutation some other
-# check had rejected.
+# 0 when <label> printed FAIL and, given a <needle>, a violation line contains it; every label prints on PASS too.
 failed_on() {
 	tr -d '\r' <"$1" | awk -v m="$2" -v needle="$3" '
 		/^  / { if (in_label && (needle == "" || index($0, needle))) hit = 1; next }
@@ -96,7 +86,6 @@ failed_on() {
 		END { exit !hit }'
 }
 
-# Swaps the one rule containing <fragment> for <rule>, verbatim.
 replace_rule() {
 	F=$1 R=$2 awk 'index($0, ENVIRON["F"]) && !done { print ENVIRON["R"]; done = 1; next } { print }' \
 		"$PORT_FIXTURE/rules.sed" >"$PORT_FIXTURE/rules.new" && mv "$PORT_FIXTURE/rules.new" "$PORT_FIXTURE/rules.sed"
@@ -104,20 +93,16 @@ replace_rule() {
 
 nothing() { :; }
 
-# Appends <line> to <file> as a line of its own. stale-exempt.tsv once had no final newline, so an
-# append edited its last row instead, and two cases were the baseline twice.
 append() {
 	[ -z "$(tail -c1 "$1")" ] || printf '\n' >>"$1"
 	printf '%s\n' "$2" >>"$1"
 }
 
-# The build deletes an excluded path, so it reaches the tree only by hand or through owned.txt.
 mutate_excluded_path() {
 	mkdir -p "$FIXTURE/skills/setup-pstack"
 	printf -- '---\nname: setup-pstack\n---\n' >"$FIXTURE/skills/setup-pstack/SKILL.md"
 }
 
-# A poteto-help line this port shipped before it excluded setup-pstack.
 mutate_excluded_reference() {
 	printf '\n- Now: give them `/skill:setup-pstack` to type, and answer their question too.\n' >>"$FIXTURE/skills/poteto-help/SKILL.md"
 }
@@ -126,8 +111,6 @@ mutate_router_lever() {
 	sed -i 's/task\.agentModelOverrides/task.model/g' "$FIXTURE/skills/poteto-mode/SKILL.md"
 }
 
-# The claim an earlier tree shipped. omp has no `hub` tool, so naming one must fail on its own check,
-# not only on the retired `op:` wording.
 mutate_hub_api() {
 	printf '\n`hub` is a real built-in tool on this harness, with ops `list`, `send`, and `wait`.\n' >>"$FIXTURE/skills/pstack-omp/SKILL.md"
 }
@@ -136,7 +119,6 @@ mutate_install_root() {
 	sed -i 's#~/\.omp/agent/skills#~/.agents/skills#' "$FIXTURE/skills/reflect/SKILL.md"
 }
 
-# negoro26/pstack-omp#20: `omp cleanse --all` detects and fixes repo-wide, so it is no diagnostic.
 mutate_unscoped_cleanup() {
 	printf '\nRun `omp cleanse --all` before commit.\n' >>"$FIXTURE/skills/poteto-mode/SKILL.md"
 }
@@ -145,7 +127,6 @@ mutate_general_purpose() {
 	printf '\nSpawn every explorer as a `generalPurpose` worker.\n' >>"$FIXTURE/skills/how/SKILL.md"
 }
 
-# Restores the upstream wording rules.sed rewrites in the poteto-agent definition.
 mutate_task_tool() {
 	sed -i 's/every `task` spawn/every Task spawn/' "$FIXTURE/agents/poteto-agent.md"
 }
@@ -158,12 +139,10 @@ mutate_guide_playbook() {
 	rm "$FIXTURE/skills/poteto-mode/playbooks/prototype.md"
 }
 
-# `features` matched "Sub-features" and nothing about the map the guide promises.
 mutate_guide_feature_map() {
 	sed -i 's/Seed the feature map/Seed the inventory/' "$FIXTURE/skills/create-verification-skill/SKILL.md"
 }
 
-# "another" holds "no", which once excused the directive as a negation.
 mutate_readonly_another() {
 	printf '\nSpawn another readonly reviewer.\n' >>"$FIXTURE/skills/how/SKILL.md"
 }
@@ -227,8 +206,6 @@ mutate_veto_provenance() {
 	sed -i 's/ships no `session_stop` veto/ships a session_stop veto/' "$FIXTURE/README.md"
 }
 
-# A fragment written for one stale rule once matched a second rule too and kept it from failing the
-# gate. Copying the rule the first exemption names gives that fragment two rules to match.
 mutate_shared_fragment() {
 	local frag rule
 	frag=$(awk -F'\t' '$0 !~ /^#/ && $0 != "" { print $1; exit }' "$PORT_FIXTURE/stale-exempt.tsv")
@@ -236,7 +213,6 @@ mutate_shared_fragment() {
 	append "$PORT_FIXTURE/rules.sed" "$rule"
 }
 
-# index() finds a run of spaces in almost any rule, so a whitespace row would exempt everything.
 mutate_whitespace_exemption() {
 	append "$PORT_FIXTURE/stale-exempt.tsv" $' \t                     '
 }
@@ -245,30 +221,21 @@ mutate_shadow_row_no_rule() {
 	append "$PORT_FIXTURE/shadow-exempt.tsv" $'s#a left side no rule has ever had#\tkept on purpose'
 }
 
-# 73f30d9 rule 512: its replacement quoted `git fetch && git reset`, and each & spliced the matched
-# sentence back in, three copies on one line of opening-a-pr.md. Upstream removed that sentence at
-# 0b46ec3 and the rule with it, so the case appends the rule as it shipped.
 mutate_bare_ampersand() {
 	append "$PORT_FIXTURE/rules.sed" \
 		's#or `git fetch && git reset --hard origin/<branch>` between them\.#or `git fetch && git reset --hard origin/<branch>` between them -- and only after `git status --porcelain` comes back empty, since the next clause is what you do when it does not.#'
 }
 
-# 73f30d9 rule 551: an ERE group around upstream's literal parentheses, and a replacement that
-# added them again, so session-pickup.md shipped `((`.
 mutate_paren_group() {
 	replace_rule 's#the system prompt names (the|this) path#' \
 		's#(the system prompt names the path)#(`history://<id>` is the documented surface)#'
 }
 
-# 4275556 rule 34: `(\b.*)?\.` ran to the last period on the line and deleted two sentences after
-# the one it was written for. That rule went at 0b46ec3, so the case plants the same tail on
-# interrogate's sentence rule, which upstream also follows with more sentences on its line.
 mutate_greedy_wildcard() {
 	replace_rule 's#Read the `interrogate reviewers` line in place of `arena runners`' \
 		"s#Read the \`interrogate reviewers\` line in place of \`arena runners\`(\\b.*)?\\.#Use exact discovered review-capable agents in place of Arena's runners.#"
 }
 
-# The cloud-worker sentence upstream deleted at 0b46ec3, together with the rule that translated it.
 mutate_cloud_vm() {
 	printf '\nRun workers on a new cloud VM unless the work needs this machine.\n' >>"$FIXTURE/skills/poteto-mode/worker.md"
 }
@@ -285,8 +252,6 @@ mutate_unmatched_rule() {
 	append "$PORT_FIXTURE/rules.sed" 's#a sentence upstream has never contained#a replacement nobody sees#'
 }
 
-# rules.sed:109 deleted a line upstream stopped writing, and only `s` rules were probed, so nobody
-# was told.
 mutate_unmatched_delete() {
 	append "$PORT_FIXTURE/rules.sed" '/^a line upstream has never contained$/d'
 }
@@ -295,8 +260,6 @@ mutate_exemption_on_live_rule() {
 	append "$PORT_FIXTURE/stale-exempt.tsv" $'s#Typing `/principle-<name>` still loads\tforward-compat net'
 }
 
-# 4275556 rule 228 sat behind rule 227, which rewrote the same token first, so its translation never
-# reached orchestrate.md. A copy of a live rule further down is the same shape.
 mutate_shadowed_rule() {
 	append "$PORT_FIXTURE/rules.sed" 's#which each get their own machine#which share one machine#g'
 }
@@ -309,8 +272,6 @@ mutate_swallow_row_missing() {
 	sed -i '/^s#^- Enter on `\/poteto-mode` attaches/d' "$PORT_FIXTURE/swallow.tsv"
 }
 
-# poteto-mode's upstream tree at the old target, recorded as the object last reviewed. Upstream has
-# changed it since, which is what owned.txt says when nobody read an upstream edit to an owned path.
 mutate_owned_drift() {
 	append "$PORT_FIXTURE/owned.txt" "skills/poteto-mode"$'\t'"$(git -C "$CANON" rev-parse "$OLD_TARGET:pstack/skills/poteto-mode")"
 }
@@ -349,15 +310,13 @@ mutate_reproducibility_mismatch() {
 EOF
 }
 
-# A real patch applied a second time. Its hunks are already in, so plain patch asks on the terminal
-# whether to reverse them and waits, and --batch answers yes and reverts the first copy.
+# plain patch asks on the terminal whether to reverse applied hunks; --batch answers yes
 mutate_patch_fails() {
 	mkdir -p "$PATCH_FIXTURE"
 	cp "$PORT_DIR"/patches/*.patch "$PATCH_FIXTURE/"
 	cp "$PORT_DIR/patches/zzz-script-typecheck.patch" "$PATCH_FIXTURE/zzzz-applied-twice.patch"
 }
 
-# A patch for a line the pin has and the old target lacks, so the pin builds and the target cannot.
 mutate_target_only_patch() {
 	local tmp f line n
 	tmp=$(mktemp -d)
@@ -385,7 +344,6 @@ set_catalog_version() {
 	done
 }
 
-# 6c25490's shape: the pstackpolicy fixes shipped under 0.15.36, which every install already had.
 mutate_shipped_unbumped() {
 	printf '\nA line the plugin ships.\n' >>"$REPO_FIXTURE/plugins/pstack/README.md"
 }
@@ -403,13 +361,11 @@ mutate_shipped_bumped() {
 	set_catalog_version 999.0.0
 }
 
-# A RELEASE edited without the rebuild that writes its version.
 mutate_release_unbuilt() {
 	if [ "$(tr -d '[:space:]' <"$PORT_FIXTURE/RELEASE")" = 0 ]; then echo 1; else echo 0; fi >"$PORT_FIXTURE/RELEASE.new"
 	mv "$PORT_FIXTURE/RELEASE.new" "$PORT_FIXTURE/RELEASE"
 }
 
-# Revision 100 of 0.15.36 would publish 0.15.3700, which is upstream 0.15.37's first release.
 mutate_release_overflow() {
 	printf '100\n' >"$PORT_FIXTURE/RELEASE"
 }
@@ -434,7 +390,6 @@ start_case 'bare skill command with arguments' 'skill command form' '`/sharpen <
 start_case 'bare skill command in prose' 'skill command form' 'Type /how with' contracts mutate_bare_skill_prose
 start_case 'paths, longer names, and poteto-mode' '' '' contracts mutate_not_a_skill_command
 start_case 'required item field' 'runtime contract fields' 'solutionSpace' contracts mutate_required_item_field
-# The README half only: PORTING.md lives outside the plugin root, so no fixture reaches it.
 start_case 'external veto provenance' 'external capability provenance' '' contracts mutate_veto_provenance
 start_case 'shared exemption fragment' 'stale exemptions' 'matches 2 rules' contracts mutate_shared_fragment
 start_case 'whitespace exemption row' 'stale exemptions' 'blank' contracts mutate_whitespace_exemption
@@ -448,9 +403,7 @@ start_case 'version lowered' 'release version' 'catalog version 0.0.1 is not abo
 start_case 'docs-only change' '' '' contracts mutate_docs_only
 start_case 'shipped change at a higher version' '' '' contracts mutate_shipped_bumped
 
-# The upstream probes answer a question about rules.sed and the ledgers against upstream text, so
-# these cases run the whole gate and need the clone. The clone is fetched here, one sha at a time,
-# before any case starts: the cases run in parallel and two fetches into one clone collide.
+# fetch one sha at a time before cases start: parallel fetches into one clone collide
 if ensure_canon "$PIN" "$OLD_TARGET" >/dev/null 2>&1; then
 	make_fake_canon
 	start_case 'new upstream skill linked in poteto-help' '' '' contracts mutate_new_upstream_skill

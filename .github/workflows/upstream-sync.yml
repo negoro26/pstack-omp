@@ -17,7 +17,7 @@ permissions:
   contents: write
   pull-requests: write
 
-# bash gives every step pipefail. The default `bash -e` lets a failed command before `| tail` pass.
+# `bash -e` alone lets a failed command before `| tail` pass.
 defaults:
   run:
     shell: bash
@@ -55,7 +55,6 @@ jobs:
             echo "already at the pin $short, nothing to sync"
             exit 0
           fi
-          # commits.txt is newest first, so the target's row and every row under it are what the build brings in.
           awk -F'\t' -v short="$short" '$1 == short { found = 1 } found' "$RUNNER_TEMP/commits.txt" > "$RUNNER_TEMP/planned.txt"
           if [ ! -s "$RUNNER_TEMP/planned.txt" ]; then
             echo "target $short is not among the upstream pstack commits after the pin, and a sync never moves the pin back" >&2
@@ -76,20 +75,13 @@ jobs:
               echo "$branch already carried PR $prior, delete the branch to sync $short again"
               exit 0
             fi
-            # A branch that never got a PR is a run whose `gh pr create` failed after the push.
             echo "$branch is on origin without a PR, rebuilding it"
           fi
           printf 'target=%s\nshort=%s\ngo=yes\n' "$target" "$short" >> "$GITHUB_OUTPUT"
 
-      # A red trunk means the build no longer reproduces the pinned tree. Syncing on top of that
-      # merges over the breakage instead of fixing it.
       - if: steps.plan.outputs.go == 'yes'
         run: bash omp-port/check-port.sh
 
-      # The commit list says upstream moved. This asks whether the port survives the move, before
-      # anything is rewritten. Without it the first signal that a rules.sed rule has been outrun is
-      # a Cursor API sitting in a generated skill, which is after the pin moved and the tree was
-      # rebuilt and therefore after the evidence is mixed into the port's own history.
       - if: steps.plan.outputs.go == 'yes'
         env:
           TARGET: ${{ steps.plan.outputs.target }}
@@ -142,10 +134,7 @@ jobs:
           echo "left $pr open for a human: sync exit $code, gate exit $gate"
           exit 1
 
-  # A merge made with github.token starts no push run on main, so this job is the only full gate a
-  # sync gets. It dispatches gate.yml on the sync branch rather than calling it: the dispatched run
-  # puts `gate`, `smoke`, and `statechart` on the sync commit, which the main ruleset requires before
-  # any merge. A red gate fails this job, skips the merge, and leaves the PR open for a human.
+  # A github.token merge starts no push run on main, and a dispatched gate.yml puts the required checks on the sync commit.
   gate:
     needs: sync
     if: needs.sync.outputs.sha != ''
@@ -170,10 +159,7 @@ jobs:
           [ -n "$id" ] || { echo "no gate run appeared for $SHA on $BRANCH" >&2; exit 1; }
           gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30
 
-  # GitHub holds the pull_request run of a PR this workflow opened until someone with write access
-  # approves it, and the held run blocks the main ruleset even though the gate job above already
-  # passed on the same commit. The bot approves its own held run and waits for it. If GitHub refuses
-  # that approval, the merge fails as before and the PR stays open for a human.
+  # GitHub holds the pull_request run of a bot-opened PR until a writer approves it, and the held run blocks the main ruleset.
   merge:
     needs: [sync, gate]
     runs-on: ubuntu-latest

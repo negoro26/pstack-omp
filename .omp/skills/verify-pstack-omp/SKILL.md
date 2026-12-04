@@ -10,7 +10,7 @@ Users meet this repo in two places.
 - The plugin tree `plugins/pstack` loaded into omp. Users type skills as `/skill:<name>`, pin poteto-mode with the `potetomode` extension, and run under the `pstackpolicy` extension, which refuses a force-push to the default branch or to main, master, or trunk, and repository deletion, in model-issued `bash` and `eval` calls. Everything else, merges included, is the playbooks' work and passes. This is the primary target.
 - The maintainer's port CLI, `omp-port/check-port.sh` and `omp-port/sync-upstream.sh`.
 
-`omp-port/smoke-plugin.mjs` is CI's RPC check for registration and the pin. This skill reuses its isolation recipe (scratch HOME, stripped environment, `--plugin-dir` plus `-e` on the same tree, a local provider in `models.yml`) and adds a TUI in tmux plus a scripted model, so a drive can make omp issue real tool calls.
+`omp-port/smoke-plugin.mjs` is CI's RPC check for registration and the pin. This skill reuses its isolation recipe and adds a TUI in tmux plus a scripted model, so a drive can make omp issue real tool calls.
 
 Feature recipes live in [`features/README.md`](features/README.md). Run every command from the repository root.
 
@@ -31,7 +31,7 @@ $C launch <run> [-- <extra omp flags>]
 2. Writes `home/.omp/agent/config.yml` with `setupVersion: 2`, which skips omp's first-run login wizard.
 3. Starts a private tmux server, `tmux -L verify-pstack-omp-<run> -f /dev/null`. Session `model` runs `scripts/scripted-model.mjs` on a free loopback port. `models.yml` names it as provider `verify`, model `scripted`.
 4. Starts session `omp` under `env -i` with only HOME, USER, TERM, LANG, SHELL, and PATH, with the scratch `bin` first. The flags are `--no-session --no-title --no-lsp --no-rules --no-extensions --plugin-dir <plugin> -e <plugin> --model verify/scripted --approval-mode yolo`. yolo is the mode pstackpolicy exists for.
-5. Waits up to 30s for the status line to name `scripted`, which means omp accepts input. It took about 2s on this host. Launch then writes `launch.txt` to the evidence dir and prints the attach command.
+5. Waits up to 30s for the status line to name `scripted`, which means omp accepts input. Launch then writes `launch.txt` to the evidence dir and prints the attach command.
 
 Overrides are `VERIFY_OMP_BIN` (default `omp` on PATH), `VERIFY_PSTACK_PLUGIN` (default this checkout's `plugins/pstack`), and `VERIFY_PSTACK_EVIDENCE` (the evidence root).
 
@@ -111,12 +111,12 @@ It kills the run's private tmux server, which ends both sessions, and deletes th
 
 ## Helpers
 
-- `scripts/control-pstack` takes the verbs above: `launch`, `doctor`, `type`, `type-file`, `press`, `wait`, `capture`, `clone`, `evidence`, `cleanup`. Its header repeats the usage.
+- `scripts/control-pstack` takes the verbs above: `launch`, `doctor`, `type`, `type-file`, `press`, `wait`, `capture`, `clone`, `evidence`, `cleanup`.
 - `scripts/scripted-model.mjs <state-dir>` is the scripted provider. Launch starts it. Run `bun .omp/skills/verify-pstack-omp/scripts/scripted-model.mjs /tmp/somewhere` by hand only to debug it. It writes `model.port` and `model-requests.jsonl` into that dir.
 - `prompts/*.txt` holds one-line prompts for `type-file`.
 
 ## Gotchas
 
-- Three omp binaries are on this host. `omp` on PATH is `~/.local/share/tern/omp/bin/omp` at 18.14.1, `~/.bun/bin/omp` is 18.9.1, and CI's `smoke` job pins v18.12.6. Doctor prints the version in use. Set `VERIFY_OMP_BIN` to match the release you are proving.
+- Several omp binaries can be installed, and CI's `smoke` job pins its own. Doctor prints the version in use. Set `VERIFY_OMP_BIN` to match the release you are proving.
 - omp starts worker daemons (`__omp_worker_daemon_broker`, `__omp_worker_text_predict`) under the same scratch HOME, in their own process sessions. Cleanup waits for them and confirms none remain. A `__omp_worker_*` process with a different HOME is not yours.
 - The scratch HOME has no `gh` login and no token, so a `gh` call that bypassed the shim fails at authentication. That is a second safety net, not the proof.

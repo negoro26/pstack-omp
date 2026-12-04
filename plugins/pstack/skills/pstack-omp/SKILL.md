@@ -5,7 +5,7 @@ description: "Translate poteto-mode roles and lifecycle protocols to the live OM
 
 # pstack on OMP
 
-`skill://poteto-mode` selects the playbook, role, step order, and gates. This skill is the sole live task, vibe, eval, and runtime contract. Read it before following a task-shaped instruction in any imported skill. Its live-tool mapping takes precedence over examples in imported prose. It does not weaken a playbook's verification or safety gate.
+`skill://poteto-mode` selects the playbook, role, step order, and gates. This skill is the sole live task, vibe, eval, and runtime contract. Read it before following a task-shaped instruction in any imported skill. Its live-tool mapping overrides examples in imported prose. It does not weaken a playbook's verification or safety gate.
 
 ## Detect the live surface
 
@@ -35,7 +35,7 @@ The live roster is authoritative. Never invent missing specialists. When a prefe
 
 For plugin-provided agent instructions, resolve the loaded skill path to its plugin root and pass the absolute sibling agent file in the brief. Do not pass a path relative to the target workspace.
 
-Agent selection is not model selection. `modelRoles` and `task.agentModelOverrides` are operator configuration, not task payload fields. Vibe's `fast` and `good` are runtime tiers, not model names. Claim independence of models or providers only when returned resolved-model/fallback metadata proves it. Independent contexts remain useful when only one model is available; report that limitation.
+Agent selection is not model selection. `modelRoles` and `task.agentModelOverrides` are operator configuration, not task payload fields. Vibe's `fast` and `good` are runtime tiers, not model names. Claim independence of models or providers only when returned resolved-model/fallback metadata proves it. With one model available, keep independent contexts and report that limitation.
 
 ## Standalone brief
 
@@ -47,7 +47,7 @@ Children start blank and do not inherit the parent conversation. Every brief mus
 
 Common immutable material belongs in batch context or an accessible artifact. A large shared payload goes to `local://<name>.md`, which subagents share through the parent's root, and the brief names that path; otherwise inline what the worker needs or point at absolute paths. Never substitute a file pointer for the brief's goal or ownership. Tell ordinary children not to start subagents or ask the user directly. A role change requires a fresh context. A coupled correction may reuse the owner. Children report only checks actually executed; the root independently accepts or rejects the result.
 
-**Yield first.** End every brief with a yield-first line that names the yield tool, its top-level `data` argument for a result and `error` for a failure, and that no text goes outside the call. Thinking models default to answering in prose and skipping it. Measured on one deployment with the same prompt shape: 13 of 20 children without the line, 20 of 20 with it, same model, same width. A child that ends without the call costs three reminder prompts, then a system warning and no structured output. For a role that accumulates findings across a run, name the incremental call and the finalizing call separately.
+**Yield first.** End every brief with a yield-first line that names the yield tool, its top-level `data` argument for a result and `error` for a failure, and that no text goes outside the call. Thinking models default to answering in prose and skipping it. A child that ends without the call costs three reminder prompts, then a system warning and no structured output. For a role that accumulates findings across a run, name the incremental call and the finalizing call separately.
 
 ## Task contract
 
@@ -57,7 +57,7 @@ When `tasks[]` is exposed, start all independent participants in one batch. Give
 
 `effort`, `isolated`, `tools`, `outputSchema`, and `schemaMode` are optional only if exposed. `tools` names the kernel-defined tools a child may call, each executing inside the caller's kernel, and it is advertised only when `eval.tools.enabled` is on. It is not the whole grant: the consuming side adjusts the set either way, adding `task` for an agent with spawns while depth allows, injecting `wait` when async jobs, peer messaging, or supervised services are available, expanding `exec` into `eval` and `bash`, and stripping the parent-owned `todo`. An absent list means the child's own agent definition supplies its tools, which are not the parent's. A task item has no assumed per-call `model`, `readonly`, `apply`, or `merge`. A read-only brief is not a sandbox. Use a restricted discovered specialist when available and still state the write ban.
 
-For any role whose product is a judgment — judge, reviewer, synthesizer, verifier — `outputSchema` is not an optimization, it is how the verdict arrives. It takes precedence over that agent's own frontmatter output and over the inherited session schema, and the spawn result carries the validation status, the parsed `data`, and any validation error, so a malformed verdict is a visible fact about the worker rather than something inferred from prose. Read the verdict by indexing into that structured result. The full artifact is at `agent://<id>`; a slash path on it is JSON extraction, but its exact grammar is not stable across fields, so do not build a brief around a selector you have not confirmed against the live schema. Reach for `schemaMode: strict` only when a malformed verdict should fail the run instead of degrading to prose; it fails on invalid output, with no documented retry. When the live schema does not expose `outputSchema`, put the same shape in the brief and accept that you are back to parsing text.
+For any role whose product is a judgment — judge, reviewer, synthesizer, verifier — `outputSchema` is not an optimization, it is how the verdict arrives. It takes precedence over that agent's own frontmatter output and over the inherited session schema, and the spawn result carries the validation status, the parsed `data`, and any validation error, so a malformed verdict is visible. Read the verdict by indexing into that structured result. The full artifact is at `agent://<id>`; a slash path on it is JSON extraction, but its exact grammar is not stable across fields, so do not build a brief around a selector you have not confirmed against the live schema. Reach for `schemaMode: strict` only when a malformed verdict should fail the run instead of degrading to prose; it fails on invalid output, with no documented retry. When the live schema does not expose `outputSchema`, put the same shape in the brief and accept that you are back to parsing text.
 
 The parent owns its plan tracker, and a worker has it stripped except when the spawn is prewalk-armed, which keeps a tracker of its own so it can commit state before a model handoff. Either way the tracker is not part of the brief, because the worker cannot see the parent's.
 
@@ -67,7 +67,7 @@ Record returned agent and job identifiers. Results auto-deliver. Read complete o
 
 ## What the live schema gates
 
-Field presence is a claim about this session, not about the tool in general, so name the setting that has to be on before a brief can rely on a field. Several of these also have a value that turns the behaviour off, and a brief that promises a cap the runtime does not have is worse than one that promises none.
+Name the setting that has to be on before a brief relies on a field, and never promise a cap the runtime has turned off.
 
 - `isolated` exists only when `task.isolation.enabled` is on and plan mode is off. Absent it every worker shares the parent checkout, so the brief must ask for it.
 - `effort` exists only when `task.enableEffort` is on. `tasks[]` and `context` exist only when `task.batch` is on; with it off, one spawn per call and shared material moves to `local://`.
@@ -94,7 +94,7 @@ Results self-deliver into the director conversation; the vibe tool schema does n
 
 When the eval prelude is exposed, it is code inside an eval cell, not a tool schema. Use a fixed `tasks[]` batch for a fixed coverage matrix. For a long open item stream, `workpool()` queues items onto keep-alive workers, `status()` and `peek()` expose progress, and `close()` ends the pool. Final results return through the normal eval result path. Eval's `agent()` returns a handle and accepts `apply` and `merge`; a task item does not.
 
-`browser` and `computer` are eval preludes when exposed. Drive browser tabs and native windows through the live helpers, close browser tabs, and re-observe after navigation or UI changes. Prefer accessibility state over coordinates. Bash remains a separate tool with its named process and `proc://` lifecycle. A long-running process a check depends on, such as a dev server, is a `bash` call with a unique `name` and a `ready` condition: a `log` regex, a `port`, or both, in which case both must pass. Read it with `read proc://<name>`, send stdin with `write proc://<name>`, and stop it with `write proc://<name>/kill`. A readiness timeout returns the state and log tail rather than a verdict, so read the log before calling it a fail; the service's exit notice auto-delivers within this session. Probe the live surface instead of pinning an OMP version.
+`browser` and `computer` are eval preludes when exposed. Drive browser tabs and native windows through the live helpers, close browser tabs, and re-observe after navigation or UI changes. Prefer accessibility state over coordinates. Bash remains a separate tool with its named process and `proc://` lifecycle. A long-running process a check depends on, such as a dev server, is a `bash` call with a unique `name` and a `ready` condition: a `log` regex, a `port`, or both, in which case both must pass. Read it with `read proc://<name>`, send stdin with `write proc://<name>`, and stop it with `write proc://<name>/kill`. A readiness timeout returns the state and log tail rather than a verdict, so read the log before calling it a fail; the service's exit notice auto-delivers within this session.
 
 
 ## Lifecycle protocols

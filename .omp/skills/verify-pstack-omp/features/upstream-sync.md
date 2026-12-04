@@ -26,16 +26,16 @@ Preconditions:
 - `E=$($C evidence sync-<n>)` holds the evidence dir.
 
 - **Check.** In the checkout, run `git status --porcelain >"$E/status-before.txt"`, then `SYNC_TARGET_OUT="$E/target.txt" bash omp-port/sync-upstream.sh check >"$E/check.out" 2>"$E/check.err"; echo "exit=$?" >>"$E/check.err"`, then `git status --porcelain >"$E/status-after.txt"`. `check.out` has one `<sha7>	<date>	<subject>` line per upstream commit since the pin, or nothing when there is no drift. `check.err` starts `target <40-hex sha>`, carries one `shadowed <path>: ...` line per owned path, and ends `exit=0`. `target.txt` holds the same sha. The two status files are identical.
-- **Rebuild.** Run `R=$($C clone sync-<n>)`, then `(cd "$R" && setsid -w bash omp-port/sync-upstream.sh rebuild) 2>&1 | tee "$E/rebuild.txt"` and `git -C "$R" status --porcelain | tee "$E/rebuild-status.txt"`. The summary reads `pin <sha7> -> <sha7>` and `changed 0 files under plugins/pstack`, and the status file is empty. It took 24s on this host.
+- **Rebuild.** Run `R=$($C clone sync-<n>)`, then `(cd "$R" && setsid -w bash omp-port/sync-upstream.sh rebuild) 2>&1 | tee "$E/rebuild.txt"` and `git -C "$R" status --porcelain | tee "$E/rebuild-status.txt"`. The summary reads `pin <sha7> -> <sha7>` and `changed 0 files under plugins/pstack`, and the status file is empty.
 - **Sync to a target.** In the same clone, run `(cd "$R" && setsid -w bash omp-port/sync-upstream.sh <target-sha>; echo "exit=$?") 2>&1 | tee "$E/sync.txt"`, then `cat "$R/omp-port/UPSTREAM"` and `git -C "$R" diff --stat | tail -n 1`. On success the summary reads `pin <old7> -> <new7>`, `UPSTREAM` holds the target, and the diff is the rebuilt tree.
-- **Refusal.** When a port patch does not apply at the target, `sync.txt` ends `sync-upstream: build at <sha7> failed, see the output above` and `exit=1`, `UPSTREAM` still holds the old pin, and `git -C "$R" status --porcelain` is empty. Main at pin `519d36a` syncing to `c742dd6` did this, because upstream deleted files the port patches.
+- **Refusal.** When a port patch does not apply at the target, `sync.txt` ends `sync-upstream: build at <sha7> failed, see the output above` and `exit=1`, `UPSTREAM` still holds the old pin, and `git -C "$R" status --porcelain` is empty.
 - **Clean up.** Run `$C cleanup sync-<n>`. It removes the clone and keeps `$E`.
 
 ## Gotchas
 
 - `rebuild` and a sync rewrite `plugins/pstack` in whatever checkout they run in. Never run them outside `$C clone`.
 - The clone holds HEAD only. Commit the change you want to prove first, or the clone verifies the previous commit.
-- `patch` asks `File to patch:` on the terminal when a hunk's file is gone, then waits for an answer. A tmux pane sat at that prompt for 25s before it was killed. `setsid -w` drops the terminal so `patch` skips the hunk and the build fails cleanly. `</dev/null` does not help, because the patch file is already on stdin.
+- `patch` asks `File to patch:` on the terminal when a hunk's file is gone, then waits for an answer. `setsid -w` drops the terminal so `patch` skips the hunk and the build fails cleanly. `</dev/null` does not help, because the patch file is already on stdin.
 - `sync-move` needs a target at which the port's patches apply. When no such target exists, the journey ends at `sync-refuse`. Report it as a failure with that reason, not as a pass.
 - `check` reads the last 100 upstream pstack commits. A pin older than that fails with `pin <sha> is not among the last 100 upstream pstack commits`.
 - `CANON` is a shared cache. Another worktree's run can fetch into it at the same time. Use a private `CANON` path when two port drives run at once.

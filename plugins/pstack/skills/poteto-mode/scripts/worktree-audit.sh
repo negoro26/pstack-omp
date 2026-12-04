@@ -28,7 +28,6 @@ cd "$repo" || exit 1
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "error: not a git repo: $repo" >&2; exit 1; }
 
 # Main worktree is the first entry; everything else is a candidate.
-# Strip the record prefix rather than splitting fields, so a path with spaces survives.
 if ! worktree_records=$(git worktree list --porcelain); then
 	echo "could not inspect git worktrees" >&2
 	exit 1
@@ -60,9 +59,6 @@ else
 	stat_fmt=(-f '%m %N'); fmt_day() { date -r "$1" '+%Y-%m-%d'; }
 fi
 
-# PR state by branch, fetched once as [{number, state, head, head_oid}] with a
-# lowercase state. Origin when its CLI can read this repo's PRs, otherwise gh.
-# Empty when neither can. Held in memory, so the audit writes no scratch file.
 prs=""
 if command -v origin >/dev/null 2>&1 \
 	&& raw=$(origin pr list --author "@me" --state all --limit 1000 \
@@ -74,26 +70,14 @@ elif raw=$(gh pr list --author "@me" --state all --limit 1000 \
 fi
 [ -n "$prs" ] || prs="[]"
 
-# omp's session store, resolved the way omp resolves it. An explicit
-# PI_CODING_AGENT_SESSION_DIR is the transcript directory itself, with no cwd
-# bucket under it. Otherwise the root is the profile's (OMP_PROFILE, else
-# PI_PROFILE) under ~/${PI_CONFIG_DIR:-.omp}, PI_CODING_AGENT_DIR when no
-# profile is set, or an existing XDG_DATA_HOME/omp when the agent dir is the
-# default, and it holds one bucket per canonical cwd. Only the buckets of this
-# repo's worktrees and their subdirectories are scanned; walking every bucket
-# would scale with total session history. A store that cannot be read makes
-# LAST_CHAT "?" and holds the row at verify-recent-chat instead of reading as
-# no chat at all.
-# omp also fills each unset variable from the .env in the cwd it launched in,
-# then the agent dir's, the config root's and home's, reading an OMP_ key there
-# as its PI_ alias, while the profile comes from the environment alone. The
-# audit does not replay that loader. A store key in any of those files counts
-# as a store it cannot read. An explicit session directory is exempt, since the
-# environment outranks every .env.
+# omp's session store, resolved as omp resolves it: PI_CODING_AGENT_SESSION_DIR is the
+# transcript directory itself, otherwise the profile and agent dir pick a root holding one
+# bucket per canonical cwd. Only this repo's worktree buckets are scanned.
+# omp also fills unset variables from .env files, which the audit does not replay: a store key
+# in one counts as an unreadable store, except an explicit session directory.
 canon() { (CDPATH='' cd -- "$1" 2>/dev/null && pwd -P) || printf '%s\n' "$1"; }
 dash() { printf '%s' "$1" | tr '/\\:' '---'; }
-# Path of $2 relative to $1, failing when $2 is outside it. Like omp, a
-# relative path starting with ".." counts as outside.
+# omp treats a relative path starting with ".." as outside
 rel_under() {
 	local root="${1%/}"
 	case "$2" in
@@ -127,11 +111,7 @@ else
 	sessions="$data/sessions"
 	dotenvs=("$agent/.env" "$config/.env" "$HOME/.env")
 fi
-# A session launched with --profile, --session-dir or another environment is
-# not in that store. Every store under the config root and the XDG roots counts
-# too, and each one's custom-session-files lists the absolute path of every
-# transcript omp wrote outside the bucket store. Precedence does not matter
-# for these, since a transcript only counts when it names the worktree.
+# transcripts omp wrote outside the bucket store are listed by absolute path in each store's custom-session-files
 home_root=$(canon "$HOME")
 temp_root=$(canon "${TMPDIR:-${TMP:-${TEMP:-/tmp}}}")
 roots=("$config_root/agent" "$config_root"/profiles/*/agent)
@@ -148,11 +128,8 @@ done
 while IFS= read -r path; do
 	cpath=$(canon "$path")
 	own=$(bucket_name "$cpath")
-	# A session started in a subdirectory has that subdirectory's bucket, the
-	# worktree's name plus "-<rest>" ahead of any closing "--". A transcript
-	# still has to name the worktree path, so a bucket that only shares the
-	# prefix costs time, never a match. The main worktree is skipped, since a
-	# repo at $HOME would make this the whole store.
+	# a subdirectory session lives in bucket "<worktree>-<rest>"; the main worktree is skipped,
+	# since a repo at $HOME would make this the whole store
 	sub=$(bucket_name "$cpath/*")
 	for root in "${roots[@]}"; do
 		[ -d "$root/sessions/$own" ] && session_dirs+=("$root/sessions/$own/")
@@ -163,11 +140,8 @@ while IFS= read -r path; do
 	done
 	dotenvs+=("$path/.env")
 done < <(printf '%s\n' "$worktree_records" | awk '/^worktree /{sub(/^worktree /, ""); print}')
-# Under a symlinked home omp lists every bucket transcript too, and the bucket
-# scan already covers those. They share one parent, so it is canonicalized
-# once rather than once per transcript. Any other listed transcript that is
-# gone holds no chat, but one behind a directory the audit cannot search may
-# still exist. Its subagents sit in the directory named after it.
+# under a symlinked home omp also lists bucket transcripts, which the bucket scan covers;
+# a listed transcript behind a directory the audit cannot search may still exist
 listed=$([ "${#indexes[@]}" -eq 0 ] || grep -rhs '' -- "${indexes[@]}")
 index_status=$?
 seen="" store="" closed=""
@@ -225,7 +199,6 @@ printf '%s\n' "$worktree_records" | awk '
 	# real signal; merge-base only catches fast-forward/rebase merges.
 	git merge-base --is-ancestor "$head" "$base" 2>/dev/null && merged=YES || merged=no
 
-	# Treat tracked, untracked, and ignored paths as work that must be held.
 	if ! porcelain=$(git -C "$wt" status --porcelain --untracked-files=all --ignored=matching 2>/dev/null); then
 		dirty=error
 		inspect="status-error"
@@ -241,7 +214,6 @@ printf '%s\n' "$worktree_records" | awk '
 		[ "$remote" = ahead0 ] && remote=behind
 	else remote=no-remote; fi
 
-	# Several PRs can share a branch name; prefer the one whose head is HEAD.
 	pr_record=$([ -n "$branch" ] && printf '%s' "$prs" | jq -r --arg b "$branch" --arg h "$head" \
 		'[.[] | select(.head==$b)] | (map(select(.head_oid==$h)) + .)[0]
 		| select(.) | "#\(.number)/\(.state)\t\(.head_oid // "")"' 2>/dev/null)
@@ -249,9 +221,7 @@ printf '%s\n' "$worktree_records" | awk '
 	pr_head=${pr_record#*$'\t'}
 	[ -z "$pr" ] && pr="-"
 
-	# Most recent chat whose transcript operated in this worktree, under the
-	# path git lists or its canonical spelling. Match path followed by "/" or a
-	# quote so glint-482 does not match glint-482-r37.
+	# path then "/" or a quote, so glint-482 does not match glint-482-r37
 	last="-"; last_ts=0; chat=$chat_lookup
 	if [ "$chat" = ok ] && [ "${#session_dirs[@]}" -gt 0 ]; then
 		cwt=$(canon "$wt")
@@ -269,9 +239,6 @@ printf '%s\n' "$worktree_records" | awk '
 	elif [ "$last_ts" -gt 0 ]; then last=$(fmt_day "$last_ts" 2>/dev/null) || last="?"; fi
 	recent=$([ "$last_ts" -gt 0 ] 2>/dev/null && [ $(( (now - last_ts) / 86400 )) -le 4 ] && echo yes || echo no)
 
-	# An exact PR head proves the commits were pushed even if origin has no
-	# branch (deleted after merging, or hosted on a fork). A closed PR still
-	# proves nothing about whether those commits were merged.
 	case "$pr" in */merged) pr_merged=yes ;; *) pr_merged=no ;; esac
 	case "$remote" in ahead*|no-remote|detached) unpushed=yes ;; *) unpushed=no ;; esac
 	[ "$merged" = YES ] && unpushed=no
@@ -285,7 +252,6 @@ printf '%s\n' "$worktree_records" | awk '
 			else bucket=review; fi ;;
 		esac ;;
 	esac
-	# A locked or unreadable worktree is never a candidate, whatever else holds.
 	[ "$lock" != "-" ] && bucket=hold-locked
 	[ "$inspect" != ok ] && bucket=hold-error
 

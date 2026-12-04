@@ -1,9 +1,7 @@
 # make-bot-ui on omp
 
 Amends every step of **make-bot-ui**. Half the skill is a Grok Bot mechanic with no counterpart in
-this install. Read the marked steps as the upstream design, and probe before claiming this harness
-can perform them. `omp --help` and the live `bash` tool schema are the check. If a later version
-grows a routine store or an inbound webhook, prefer it over anything here.
+this install. Read the marked steps as the upstream design, and check `omp --help` and the live `bash` schema before claiming this harness can perform them.
 
 ## Grok Bot only
 
@@ -25,9 +23,6 @@ so readiness is observed rather than assumed. A `name` is incompatible with `asy
 for both. Read it at `proc://<name>`, send it stdin at `proc://<name>`, and stop it at
 `proc://<name>/kill`. Its exit notification auto-delivers. Probe it with the `browser` eval prelude
 or with `curl`.
-
-Serving a page and putting it on the tailnet is the whole job when the target is a plain HTTP
-endpoint you already own. Reach for this skill for that half.
 
 ## Secrets
 

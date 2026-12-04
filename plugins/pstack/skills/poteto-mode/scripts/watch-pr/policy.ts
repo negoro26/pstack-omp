@@ -454,9 +454,6 @@ export async function runSimple(args: {
   readonly options: T.PollingOptions;
 }): Promise<T.TerminalVerdict> {
   const stamp = verdictFactory(args.dependencies.clock, args.mode);
-  // `--status-only` reads GitHub once: a head without checks is reported as
-  // such instead of being retried, and a query error ends the run on the
-  // first failure instead of sleeping through the backoff schedule.
   const options: T.PollingOptions = args.statusOnly
     ? { ...args.options, maxQueryErrors: 1 }
     : args.options;

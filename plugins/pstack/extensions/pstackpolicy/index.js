@@ -1,40 +1,10 @@
-// pstackpolicy: a veto for the two actions pstack's pause list names and a command can show.
-//
-// poteto-mode says "Always pause for irreversible writes: force-push to shared branches, deploys,
-// data deletion, customer messages." On this harness that sentence has nothing behind it:
-//
-//   - `omp://approval-mode.md`: yolo auto-approves the `read`, `write`, AND `exec` tiers.
-//   - same file, Subagents: they run headless yolo, and the parent `task` approval is the
-//     authorization boundary. Every pstack owner is a subagent.
-//
-// So this refuses exactly two things, in front of execution through `tool_call`:
-//
-//   - a force-push to the repository's default branch or to main, master, or trunk
-//   - deleting the repository
-//
-// Everything else passes: merging, closing, reviews, retargeting, branch deletion and plain
-// pushes are the playbooks' own work, and the operator's prompt is the permission for them.
-// Deploys, data deletion and customer messages have no command shape this file could read, so
-// they stay with the prose.
-//
-// Two tools carry a shell command into the process and both are inspected: `bash` through
-// `event.input.command`, and `eval` through `event.input.code`, because the `eval` tool declares
-// the exec tier too. This is a backstop, not a sandbox. `omp://hooks.md` records that the
-// `browser` and `computer` preludes emit no `tool_call`, and a command assembled from string
-// concatenation inside a cell matches no rule here.
-//
-// Git is read as tokens, not substrings. `git -C <dir> push ...` and `/usr/bin/git push ...` are
-// the same push, so the scan skips git's global options to find the subcommand, and a refspec is
-// judged by its destination: `git push -f origin HEAD:main` forces trunk with no `main` token
-// next to the flag, while `feature/main-menu` is not trunk.
+// backstop, not a sandbox: omp's `browser` and `computer` preludes emit no `tool_call` (omp://hooks.md)
 
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
 const TRUNK = new Set(["main", "master", "trunk"]);
 
-// gh accepts flags before the command group and between the group and its verb, including
-// `--repo owner/name`, which the port uses constantly.
 const GH_FLAGS = String.raw`(?:\s+(?:-[A-Za-z]|[-]{2}[A-Za-z][\w-]*)(?:[= ]\S+)?)*`;
 
 const gh = (group, verbs) =>
@@ -42,15 +12,6 @@ const gh = (group, verbs) =>
 
 const REPO_DELETE = new RegExp(gh("repo", "delete"));
 
-// Quotes are syntax once the shell or the host language has read them, so `gh "repo" delete` is
-// `gh repo delete` and `'HEAD:main'` is one refspec. A quoted piece joins the text beside it as
-// the shell joins it, so `"HEAD":main`, `"ma"in` and `m""ain` stay one word and quotes never
-// split one. Inside an `eval` cell the command is usually a list literal,
-// `subprocess.run(["git", "push", "origin", "HEAD:main"])`, where a comma and a bracket separate
-// what separated nothing in a shell line. Both become a space. A backslash-newline is a line
-// continuation the shell deletes. Only the loose direction is taken: an unpaired quote is left
-// alone. A backtick substitution becomes `$` and its command, the text a `$(...)` leaves once its
-// brackets go, so a refspec built from one reads as a value the shell fills in when it runs.
 const normalize = (command) =>
   command
     .replace(/\\\n/g, "")
@@ -58,8 +19,6 @@ const normalize = (command) =>
     .replace(/`([^`]*)`/g, "$$ $1 ")
     .replace(/[()[\]{},]/g, " ");
 
-// `;`, `|` and `&` end a shell word and the simple command it is in, except inside a redirection:
-// the `&` of `2>&1`, `<&` or `&>`, and the `|` of `>|`.
 function separates(text, i) {
   const ch = text[i];
   if (ch === ";") return true;
@@ -68,13 +27,6 @@ function separates(text, i) {
   return false;
 }
 
-/**
- * Shell-shaped tokeniser: whitespace and the separators above end a word, single and double
- * quotes group, a backslash escapes the next character and a backslash-newline disappears. Quotes
- * are stripped, because `'HEAD:main'` and `HEAD:main` are one refspec to git and the strip is what
- * lets the refspec rules see the colon. A glued `;` is not part of the word, so
- * `(git push origin main; true)` pushes `main`, not `main;`.
- */
 function shellTokens(command) {
   const out = [];
   let current = "";
@@ -123,28 +75,12 @@ function shellTokens(command) {
   return out;
 }
 
-/**
- * The simple commands in a command line, cut where the shell ends one: `&&`, `||`, `;`, `|`, `&`
- * and newline. A push's refspecs end with its own command, so `git push origin feature && git
- * rev-parse HEAD` is a feature push and a read, not a push of HEAD. A subshell or brace group cuts
- * the same way, so `(cd x && git push origin feature && git rev-parse HEAD)` reads the same.
- *
- * Every miss leaves text joined, which fails closed. Nothing inside quotes, backticks, a
- * substitution or a list literal is cut, so the `;` in `$(echo; echo main)` and the newlines of a
- * list literal stay with the push they feed, and the `&` of `2>&1` or `&>` is a redirection, not a
- * separator. A comment is dropped up to its newline, quotes and all, so the apostrophe in
- * `# don't` opens nothing. A heredoc body gets no exception: each line is scanned as its own
- * command, because `bash <<EOF` runs it.
- */
 function simpleCommands(command) {
   const out = [];
   let kept = "";
   let start = 0;
   let quote = null;
-  // One entry per open bracket. A subshell or brace group is true, because the shell still
-  // separates the commands inside it. A substitution or list literal is false, because its text
-  // feeds one command.
-  const brackets = [];
+  const groups = [];
   const cut = (at) => {
     out.push(kept + command.slice(start, at));
     kept = "";
@@ -166,10 +102,10 @@ function simpleCommands(command) {
       if (start < 0) start = command.length;
       i = start - 1;
     } else if ("([{".includes(ch)) {
-      brackets.push(ch !== "[" && /^[\s({]*$/.test(kept + command.slice(start, i)));
+      groups.push(ch !== "[" && /^[\s({]*$/.test(kept + command.slice(start, i)));
     } else if (")]}".includes(ch)) {
-      brackets.pop();
-    } else if (brackets.every(Boolean) && (ch === "\n" || separates(command, i))) {
+      groups.pop();
+    } else if (groups.every(Boolean) && (ch === "\n" || separates(command, i))) {
       cut(i);
     }
   }
@@ -177,16 +113,10 @@ function simpleCommands(command) {
   return out;
 }
 
-// git, or git under any path: an absolute binary is the same program with the same global
-// options in front of the subcommand.
 const BASENAME = (name) => (token) => new RegExp(`(?:^|[/\\\\])${name}(?:\\.exe)?$`).test(token);
 const isGit = BASENAME("git");
 const isGh = BASENAME("gh");
 
-/**
- * The git global options that take a separate value token. `--git-dir=<x>` needs no entry
- * because the `=` form is consumed as one token by the `startsWith("-")` branch below.
- */
 const GIT_VALUE_OPTIONS = new Set([
   "-c",
   "-C",
@@ -199,11 +129,6 @@ const GIT_VALUE_OPTIONS = new Set([
   "--config-env",
 ]);
 
-/**
- * Index of the subcommand token after the git binary at `start`, skipping global options, or -1.
- * `git -C /tmp/work push ...`, `git -c foo=bar push ...` and `/usr/bin/git push ...` all resolve
- * to `push` here.
- */
 function gitSubcommand(tokens, start) {
   for (let i = start + 1; i < tokens.length; i += 1) {
     const token = tokens[i];
@@ -214,7 +139,6 @@ function gitSubcommand(tokens, start) {
   return -1;
 }
 
-/** The directory `git` runs in: the tool call's directory, moved by each `-C <dir>` in turn. */
 function gitDirectory(tokens, start, at, base) {
   let dir = base;
   for (let i = start + 1; i < at; i += 1) {
@@ -226,7 +150,6 @@ function gitDirectory(tokens, start, at, base) {
   return dir;
 }
 
-/** Every `git <subcommand>` in the command, with the arguments its own simple command gives it. */
 function eachGitCommand(command, base, visit) {
   for (const simple of simpleCommands(command)) {
     const tokens = shellTokens(normalize(simple));
@@ -251,7 +174,6 @@ function probe(dir, args) {
   }
 }
 
-/** The branch the remote's HEAD names, or null when the checkout never recorded one. */
 function defaultBranch(dir, remote) {
   const ref = probe(dir, ["symbolic-ref", "--short", `refs/remotes/${remote}/HEAD`]);
   return ref?.startsWith(`${remote}/`) ? ref.slice(remote.length + 1) : null;
@@ -259,22 +181,12 @@ function defaultBranch(dir, remote) {
 
 const currentBranch = (dir) => probe(dir, ["symbolic-ref", "--short", "HEAD"]);
 
-// A redirection with its target glued on, and an operator alone, whose target is the next token.
-// The target names a file, not a refspec.
 const REDIRECTION = /^(?:\d+|&)?[<>]/;
 const REDIRECTION_ALONE = /^(?:\d+|&)?[<>]+[&|]?$/;
 
 const REASON_TRUNK = "force-pushing a default or trunk branch";
 const REASON_SHELL_NAMED = `${REASON_TRUNK} that the shell names at run time`;
 
-/**
- * Why this `git push` is a force-push to the default branch or to main, master, or trunk, or
- * null. A push is forced by `--force`, `--force-with-lease`, `-f`, or a `+` on the refspec, and
- * `--mirror` always is. Where the destination is `HEAD` or absent, git pushes the checked-out
- * branch, so that branch is read. A forced destination the shell fills in, such as `$BRANCH` or
- * `$(git branch --show-current)`, can be trunk and the command cannot show it is not, so it is
- * refused; writing the branch name out lets it through. A delete refspec is not a force-push.
- */
 function pushRefuse(argv, dir) {
   const args = argv.filter(
     (token, i) => !REDIRECTION.test(token) && !REDIRECTION_ALONE.test(argv[i - 1] ?? "")
@@ -287,7 +199,6 @@ function pushRefuse(argv, dir) {
   const forced = args.some((t) => /^--force/.test(t) || /^-[A-Za-z]*f[A-Za-z]*$/.test(t));
   if (forced && has("--all")) return "force-pushing every branch, including the default branch";
   let sawRefspec = false;
-  // The first bare, colon-free, non-HEAD token is the remote name, not a refspec.
   const bare = args.filter((t) => !t.startsWith("-"));
   let remote = "origin";
   let remoteSeen = bare.length === 0 || bare[0].includes(":") || bare[0] === "HEAD";
@@ -328,7 +239,6 @@ function pushOffence(command, base) {
   return why;
 }
 
-// gh api flags that consume the next token, so the endpoint is the first token that is not one.
 const GH_API_VALUE_FLAGS = new Set([
   "-X",
   "--method",
@@ -349,7 +259,6 @@ const GH_API_VALUE_FLAGS = new Set([
   "--preview",
 ]);
 
-/** `gh [flags] api <args>` calls, as the method, the endpoint and the field tokens each carries. */
 function eachGhApi(command, visit) {
   for (const simple of simpleCommands(command)) {
     for (const text of [simple, normalize(simple)]) {
@@ -386,7 +295,6 @@ const HEADS_ENDPOINT = new RegExp(
 );
 const FORCE_FIELD = /(?:^|[=:])force=true$/i;
 
-/** Why this `gh api` call is repository deletion or a forced update of a trunk ref, or null. */
 function apiOffence(command) {
   let why = null;
   eachGhApi(command, (method, endpoint, fields) => {
@@ -411,10 +319,6 @@ function repoDeletion(command) {
   return null;
 }
 
-/**
- * The command the tool is about to run, or null when this tool carries none. `bash` has a
- * `command` field; `eval` has `code`, and the exec-tier cell is the other door into the shell.
- */
 function subject(event) {
   if (event?.toolName === "bash") {
     return typeof event.input?.command === "string" ? event.input.command : null;
@@ -425,11 +329,7 @@ function subject(event) {
   return null;
 }
 
-/**
- * The directory the call runs in. bash runs in the session's cwd, which `ctx.cwd` carries and
- * which differs from the omp launch directory for an isolated owner in a worktree, and a call
- * can pass its own `cwd`. A `cd x && git push` inside the command line is not tracked.
- */
+// ctx.cwd, not process.cwd: an isolated owner runs in a worktree
 const baseDirectory = (event, ctx) =>
   resolve(ctx.cwd, typeof event.input?.cwd === "string" ? event.input.cwd : "");
 

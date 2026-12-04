@@ -1,72 +1,63 @@
-# Rules in omp-port/rules.sed that match no upstream text at the pin, kept on purpose, one per
-# line as `left-hand-fragment<TAB>reason`. The fragment is matched as a literal substring of the
-# rule's own line, never as a line number, because a line number moves the moment anyone edits a
-# rule above it and an exemption that silently stops applying turns the gate green for a reason
-# nobody can reconstruct.
-#
-# Re-checked at: 0b46ec3 (pin). Every rule below was applied in isolation to the raw upstream
-# extract and confirmed to change nothing. That is the intersection that distinguishes stale from
-# merely shadowed. `d`, `a` and addressed rules are probed on their address the same way.
-#
-# Anything stale and not listed here fails `rule staleness`. That is the point: a rule upstream has
-# outrun should cost a deliberate decision, not a silent no-op. So does a row whose rule matches
-# upstream text again: the decision it records is about a rule that no longer exists, so delete it.
+# Rules in omp-port/rules.sed that match no upstream text at the pin, kept on purpose.
+# `left-hand-fragment<TAB>reason`, fragment matched as a literal substring of the rule's line.
+# A stale rule not listed here fails `rule staleness`; a row whose rule matches upstream again is deleted.
+# Re-checked at: 0b46ec3 (pin).
 
-So `small` turns `claude-[a-z0-9.-]+` into `claude-[a-z0-9	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-^- `model`: the `how explorer` line, default `[^`]+`$	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-^- `model`: the `how explainer` line, default `[^`]+`$	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-^- `model`: the `why investigators` line, default `[^`]+`$	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-^- `model`: the `why synthesizer` line, default `[^`]+`$	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-^- `readonly`: `true`$	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-^- `readonly`: `false` \(agent mode\)\. \*\*Do not use rea	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-^- `readonly`: `false` \(agent mode\)\. The synthesizer's 	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
+So `small` turns `claude-[a-z0-9.-]+` into `claude-[a-z0-9	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+^- `model`: the `how explorer` line, default `[^`]+`$	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+^- `model`: the `how explainer` line, default `[^`]+`$	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+^- `model`: the `why investigators` line, default `[^`]+`$	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+^- `model`: the `why synthesizer` line, default `[^`]+`$	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+^- `readonly`: `true`$	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+^- `readonly`: `false` \(agent mode\)\. \*\*Do not use rea	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+^- `readonly`: `false` \(agent mode\)\. The synthesizer's 	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
 Work like a careful, cautious, precise investigator\.	upstream removed why's investigator prompt at bf0c7cd; retain the read-only brief if that sentence returns.
 Once all explorers have returned, spawn one Task subagent 	upstream removed how's explorer synthesis at bf0c7cd; retain the one-item call translation if that sentence returns.
 Spawn one synthesizer subagent:	upstream removed why's synthesizer step at bf0c7cd; retain the one-item call translation if that sentence returns.
 Launch all matching investigators in a single message so t	upstream removed why's investigator fan-out at bf0c7cd; retain the one-call batch translation if that sentence returns.
-^Spawn one reviewer per configured model to adversarially 	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-Spawn all N subagents in one message with `run_in_backgrou	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-Reviewers need MCP access for context lookups \(tickets, c	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-The synthesizer's quality check includes spot-verifying ci	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-there is no task `readonly` field\.  Use	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-The synthesizer returns a structured Accepted / Rejected /	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-^- `model`: the configured `interrogate reviewers` entry, 	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-`subagent_type`: `([^`]+)`	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
+^Spawn one reviewer per configured model to adversarially 	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+Spawn all N subagents in one message with `run_in_backgrou	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+Reviewers need MCP access for context lookups \(tickets, c	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+The synthesizer's quality check includes spot-verifying ci	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+there is no task `readonly` field\.  Use	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+The synthesizer returns a structured Accepted / Rejected /	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+^- `model`: the configured `interrogate reviewers` entry, 	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+`subagent_type`: `([^`]+)`	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
 ^Spawn one investigator per category that has a matching M	upstream removed why's investigator fan-out at bf0c7cd; retain the assignment translation if that sentence returns.
-One subagent per PR, not batched, each a Cursor cloud agen	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-`gpt-[0-9.]+-sol-[a-z]+`	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-`cursor-grok-[0-9.]+-([a-z]+-)?fast`	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-One Cursor cloud agent	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-Cloud-agent PR tools default to draft, so set `draft: fals	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
+One subagent per PR, not batched, each a Cursor cloud agen	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+`gpt-[0-9.]+-sol-[a-z]+`	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+`cursor-grok-[0-9.]+-([a-z]+-)?fast`	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+One Cursor cloud agent	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+Cloud-agent PR tools default to draft, so set `draft: fals	superseded: another rule covers the current phrasing; kept in case upstream reverts.
 Fan out N parallel cloud workers\.	upstream removed Swarm's standalone overview at eb4db2b; retain the cloud-worker translation if that sentence returns.
 N is total workers, not the cloud concurrency limit\.	upstream removed Swarm's Set N step at eb4db2b; retain the omp concurrency setting if that step returns.
-Restacks run in cloud\. A local restack at this scale take	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-A local root arms each tick as a real terminal `/loop`\. T	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-A cloud root uses the existing cloud-sleeper wake chain in	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-In a local session, a real terminal `/loop`\. In a cloud r	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-\*\*Reply:\*\* the mode, the frontier and its active-forge	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-Hold the watch under `/loop` in dynamic mode\.	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-arm a `/goal` with the full program objective\.	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-arm a `/goal` with this exact text\.	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-\(`control-cli` or `control-ui` from `cursor-team-kit` as 	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-\(`control-ui` or `control-cli` from `cursor-team-kit` as 	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-Three transcript layouts: legacy flat \(`<id>\.jsonl`\), c	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-For each candidate, read the first JSONL line and check th	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-, or plugin-installed paths under `~/\.cursor/plugins/`	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-`,? in place of the `(arena|architect|swarm|interrogate) r	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-the `arena cross-judge pool` line in the `pstack-models\.m	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-the `swarm workers` model and speed \(your fast code model	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-the `interrogate reviewers` line in the `pstack-models\.md	forward-compat net: the left side is a Cursor wire token or path that upstream does not emit today. The rule earns its place by not firing, because it is the only thing standing between that text and a Cursor API in the tree.
-the `architect runners` line in the `task\.agentModelOverr	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
+Restacks run in cloud\. A local restack at this scale take	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+A local root arms each tick as a real terminal `/loop`\. T	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+A cloud root uses the existing cloud-sleeper wake chain in	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+In a local session, a real terminal `/loop`\. In a cloud r	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+\*\*Reply:\*\* the mode, the frontier and its active-forge	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+Hold the watch under `/loop` in dynamic mode\.	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+arm a `/goal` with the full program objective\.	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+arm a `/goal` with this exact text\.	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+\(`control-cli` or `control-ui` from `cursor-team-kit` as 	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+\(`control-ui` or `control-cli` from `cursor-team-kit` as 	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+Three transcript layouts: legacy flat \(`<id>\.jsonl`\), c	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+For each candidate, read the first JSONL line and check th	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+, or plugin-installed paths under `~/\.cursor/plugins/`	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+`,? in place of the `(arena|architect|swarm|interrogate) r	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+the `arena cross-judge pool` line in the `pstack-models\.m	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+the `swarm workers` model and speed \(your fast code model	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+the `interrogate reviewers` line in the `pstack-models\.md	forward-compat net: Cursor token or path upstream does not emit today; keeps it out of the tree if it returns.
+the `architect runners` line in the `task\.agentModelOverr	superseded: another rule covers the current phrasing; kept in case upstream reverts.
 `agent`: an exact discovered (how explorer|how explainer) 	upstream removed the how explorer and explainer role lines at bf0c7cd; retain the second-order rewrite if either line returns.
-re-read this playbook from trunk with `git show origin/mai	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-Re-read the execution playbook from trunk and the armed /g	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-- `Read` tool calls against any	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-- `Task` prompts that name a skill path	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
+re-read this playbook from trunk with `git show origin/mai	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+Re-read the execution playbook from trunk and the armed /g	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+- `Read` tool calls against any	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+- `Task` prompts that name a skill path	superseded: another rule covers the current phrasing; kept in case upstream reverts.
 Use Glob to find directories and files, Grep to find key s	upstream removed how's explorer prompt at bf0c7cd; retain the lowercase tool names if that sentence returns.
-- Workers never rebase and never run `gt`\.	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-s#The strict `scout` definition has no MCP grant, so never a	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
-s#an exact discovered full-access worker for citation spot-c	superseded: upstream reworded this sentence and a different rule now covers the current phrasing. Kept because the reword is cheap for upstream to undo.
+- Workers never rebase and never run `gt`\.	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+s#The strict `scout` definition has no MCP grant, so never a	superseded: another rule covers the current phrasing; kept in case upstream reverts.
+s#an exact discovered full-access worker for citation spot-c	superseded: another rule covers the current phrasing; kept in case upstream reverts.
 an exact discovered (why investigators|why synthesizer|interrogate reviewers	second-order net: it rewrites the output of the `model`: the `<role>` line token rules, so raw upstream never matches it. At 4ec7ffa the whole-sentence rules for why and reflect claim the last role-line sentences first, so the token rules emit nothing for it to clean. Kept because a reworded sentence upstream falls through to those token rules, and this is what turns their role label into a capability.
 
 `readonly`: `true`#read-only posture carried in the brief	forward-compat net: the Cursor wire field as it appears mid-sentence rather than as a role bullet. Upstream emits no such line today; the rule is what keeps it from reaching the tree if it ever does.

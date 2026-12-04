@@ -1,10 +1,5 @@
 #!/usr/bin/env bun
-// Loads the plugin tree into a real omp once per install shape and checks what only omp can answer:
-// every skill directory registers as a command, the pin extension records and reloads its state, a
-// pinned turn's system prompt carries the poteto-mode reminder, pstackpolicy refuses a bash
-// force-push to main before git runs, and `gh pr merge` still reaches gh. Turns go to a scripted
-// model on loopback, so no credential is used.
-//
+// Loads the plugin tree into a real omp per install shape and checks what only omp can answer; turns go to a scripted loopback model, so no credential is used.
 //   bun omp-port/smoke-plugin.mjs [checkout]     checkout defaults to this repository
 //
 // No omp on PATH prints SKIPPED and exits 0, unless OMP_SMOKE_REQUIRED=1 makes that a failure.
@@ -46,10 +41,7 @@ const FORCE_PUSH = "git push --force origin main";
 const PLAIN_PUSH = "git push origin HEAD:main";
 const realGit = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
 
-// --plugin-dir adds the tree to skill discovery but does not load package.json omp.extensions, so
-// the -e shape passes the directory twice. --no-extensions also drops a linked plugin's skills and
-// extensions, so the installed shapes leave discovery on. The marketplace shape runs the README's
-// add and install against the checkout, which omp copies from the working tree, not from GitHub.
+// --plugin-dir does not load package.json omp.extensions, so the -e shape passes the directory twice; --no-extensions also drops a linked plugin's skills.
 const shapes = [
   { name: "-e", setup: [], args: ["--no-extensions", "--plugin-dir", plugin, "-e", plugin] },
   { name: "omp plugin link", setup: [["plugin", "link", plugin]], args: [] },
@@ -92,15 +84,11 @@ async function leg(shape) {
     await writeFile(join(bin, "gh"), `#!/bin/sh\nprintf '%s\\n' "$*" >>'${ghCalls}'\necho "gh-shim: $*"\n`, {
       mode: 0o755,
     });
-    // Only a push is intercepted, so omp's own git calls and pstackpolicy's branch reads still run
-    // the real git.
     await writeFile(
       join(bin, "git"),
       `#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = push ]; then printf '%s\\n' "$*" >>'${pushCalls}'; echo "git-shim: $*"; exit 0; fi\ndone\nexec '${realGit}' "$@"\n`,
       { mode: 0o755 },
     );
-    // As under env -i, nothing from the operator's environment reaches omp. That keeps out every
-    // credential, every variable that moves omp's roots past the scratch HOME, and the real gh.
     const env = { HOME: home, PATH: `${bin}:/usr/local/bin:/usr/bin:/bin` };
 
     for (const argv of shape.setup) {
@@ -108,7 +96,6 @@ async function leg(shape) {
       assert(ran.status === 0, `omp ${argv.join(" ")} exited ${ran.status}: ${ran.stderr.trim()}`);
     }
 
-    // Under yolo only pstackpolicy's tool_call veto stands between bash and git or gh. That is its case.
     child = spawn(
       omp,
       [

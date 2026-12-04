@@ -127,8 +127,6 @@ run_case() {
 	report "$name" "$ok" "expected $expected, exit $status"
 }
 
-# The first sync fails partway through installing, the retry runs with the cause removed, and the
-# result must be the uninterrupted baseline's index with nothing left unstaged.
 run_resume() {
 	local name="$1" interrupt="$2" recover="$3" dir="$WORK/$1" first=0 status=0 ok=1
 	local chmod_mode=''
@@ -149,8 +147,6 @@ run_resume() {
 	report "$name" "$ok" "first run exit $first, retry exit $status"
 }
 
-# A sync stopped by index.lock leaves its marker, a maintainer finishes it by hand and commits, and
-# a later sync to the same target must treat the commit as the pin and touch nothing.
 run_stale() {
 	local name="$1" after="$2" check="$3" dir="$WORK/$1" status=0 ok=1
 	cp -a "$WORK/template" "$dir"

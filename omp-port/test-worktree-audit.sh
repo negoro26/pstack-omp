@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# Offline regression test for the worktree audit that omp-port/patches/worktree-audit-omp.patch
-# produces. Port-only file, never upstream.
+# Offline regression test for the audit built by patches/worktree-audit-omp.patch.
 #
 # Usage: bash omp-port/test-worktree-audit.sh [path/to/worktree-audit.sh]
 #   Defaults to the generated plugins/pstack/skills/poteto-mode/scripts/worktree-audit.sh. Pass an
 #   older build of the script to prove a regression. Exit 0 PASS, 1 when any assertion fails.
 #
-# Builds a throwaway repo with a local bare origin, a fake gh and origin CLI, and fixture omp
-# session stores, then runs the audit under each store layout omp resolves. Needs git and jq. It
-# never reaches the network, the real gh, or the real session store. When omp is on PATH it also
-# asks that omp, under the fixture HOME and with no model turn, which transcript it would write.
-# Without omp that probe prints SKIPPED, or fails when OMP_AUDIT_LIVE_REQUIRED=1.
+# Needs git and jq; no network. With omp on PATH it also asks omp which transcript it would write; otherwise SKIPPED, or fail when OMP_AUDIT_LIVE_REQUIRED=1.
 set -euo pipefail
 
 PORT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -25,9 +20,7 @@ FIXTURE=$(mktemp -d "${TMPDIR:-/tmp}/worktree-audit-test.XXXXXX")
 trap 'chmod -R u+rwX "$FIXTURE" 2>/dev/null; rm -rf "$FIXTURE"' EXIT
 FIXTURE=$(cd "$FIXTURE" && pwd -P)
 
-# HOME and TMPDIR are symlinks, the way macOS hands out /var/folders, so every path git reports is
-# the canonical spelling and only a canonicalizing audit finds the bucket omp wrote. TMPDIR sits
-# inside HOME so the temp-before-home order is observable.
+# HOME and TMPDIR are symlinks (as on macOS /var/folders), TMPDIR inside HOME.
 CH="$FIXTURE/real home"
 mkdir -p "$CH/scratch" "$FIXTURE/bin" "$FIXTURE/portable-bin"
 ln -s "real home" "$FIXTURE/home"
@@ -100,8 +93,6 @@ g "$REPO" worktree lock --reason 'keep this worktree' "$CH/locked"
 printf 'gitdir: %s/missing\n' "$FIXTURE" >"$CH/broken/.git"
 ROWS=21
 
-# A closed PR on a reused branch name sits first, so the audit has to prefer the PR whose head is
-# HEAD. gh reports uppercase states; the audit lowercases them.
 jq -n --arg open "$OPEN_HEAD" --arg cp "$CLOSED_PUSHED" --arg cu "$CLOSED_UNPUSHED" --arg sq "$SQUASH" '[
 	{number: 8, state: "CLOSED", headRefName: "squash", headRefOid: ("0" * 40)},
 	{number: 1, state: "OPEN", headRefName: "open", headRefOid: $open},
@@ -120,8 +111,7 @@ cat >"$FIXTURE/bin/origin" <<'SH'
 [ "$PR_PROVIDER" = origin ] || exit 1
 cat "$FIXTURE/origin.json"
 SH
-# BSD spellings on any host: GNU stat -c and date -d are refused, while stat -f <format> with %m
-# and %N and date -r <epoch> are served the way BSD serves them. And no ripgrep at all.
+# BSD-only stat/date (GNU -c/-d refused) and no ripgrep.
 cat >"$FIXTURE/portable-bin/stat" <<'SH'
 #!/usr/bin/env bash
 [ "$1" = -f ] || { echo "stat: illegal option" >&2; exit 1; }
@@ -144,19 +134,15 @@ SH
 printf '#!/bin/sh\necho "rg: command not found" >&2\nexit 127\n' >"$FIXTURE/portable-bin/rg"
 chmod +x "$FIXTURE"/bin/* "$FIXTURE"/portable-bin/*
 
-# omp's bucket names, written out by hand rather than derived, since they are the contract.
 SESSIONS="$HOME/.omp/agent/sessions"
 ABS_BUCKET="--$(printf '%s' "${FIXTURE#/}" | tr '/' '-')-abs-wt--"
 chat() { mkdir -p "$1" && printf '{"type":"session","cwd":"%s"}\n' "$3" >"$1/$2.jsonl"; }
 chat "$SESSIONS/-main repo" repo "$REPO"
 chat "$SESSIONS/-recent [one].worktree" own "$CH/recent [one].worktree"
-# A session in one worktree that worked in another still marks the other as in use.
 printf '{"type":"message","path":"%s/notes.md"}\n' "$CH/sibling" >>"$SESSIONS/-recent [one].worktree/own.jsonl"
 chat "$SESSIONS/-nest-deep-wt" own "$CH/nest/deep:wt"
 chat "$SESSIONS/-tmp-temp-wt" own "$CT/temp:wt"
 chat "$SESSIONS/$ABS_BUCKET" own "$FIXTURE/abs:wt"
-# A session started in a subdirectory sits in that subdirectory's bucket, for a home and an
-# absolute worktree alike. A bucket that only shares a name prefix with a worktree is no chat in it.
 chat "$SESSIONS/-subdir-src" sub "$CH/subdir/src"
 chat "$SESSIONS/--$(printf '%s' "${FIXTURE#/}" | tr '/' '-')-sub-abs-src--" sub "$FIXTURE/sub:abs/src"
 chat "$SESSIONS/-plain-old" old "$CH/plain-old"
@@ -245,17 +231,13 @@ for name in "$RECENT" deep:wt temp:wt abs:wt; do
 	expect "$name" BUCKET verify-recent-chat
 done
 
-# An explicit session directory holds transcripts directly, with no cwd bucket under it. The bucket
-# store still counts, since a session launched without the variable lands there.
 chat "$FIXTURE/direct sessions" direct "$CH/plain"
 audit explicit-dir PI_CODING_AGENT_SESSION_DIR="$FIXTURE/direct sessions"
 expect plain LAST_CHAT "$TODAY"
 expect plain BUCKET verify-recent-chat
 expect "$RECENT" LAST_CHAT "$TODAY"
 
-# A session launched with --profile work sits in that profile's store, which an audit under any
-# profile reads. The audit's own profile names the store that has to exist, and under a profile
-# PI_CODING_AGENT_DIR does not name it.
+# under --profile the store is the profile's; PI_CODING_AGENT_DIR does not name it.
 chat "$HOME/.omp/profiles/work/agent/sessions/-plain" profile "$CH/plain"
 audit other-profile
 expect plain LAST_CHAT "$TODAY"
@@ -265,19 +247,13 @@ expect plain LAST_CHAT "$TODAY"
 expect "$RECENT" LAST_CHAT "$TODAY"
 rm -r "$HOME/.omp/profiles"
 
-# An existing XDG_DATA_HOME/omp replaces the default data root, with no agent/ under it. The store
-# it replaced still counts.
+# an existing XDG_DATA_HOME/omp replaces the default data root, with no agent/ under it.
 chat "$FIXTURE/xdg/omp/sessions/-plain" xdg "$CH/plain"
 audit xdg XDG_DATA_HOME="$FIXTURE/xdg"
 expect plain LAST_CHAT "$TODAY"
 expect "$RECENT" LAST_CHAT "$TODAY"
 
-# omp lists each transcript it writes outside the bucket store, from --session-dir, an explicit
-# PI_CODING_AGENT_SESSION_DIR or a --resume of a moved file, as one absolute path per file in the
-# agent dir's custom-session-files, or XDG_STATE_HOME/omp's when that exists. A subagent transcript
-# sits in the directory named after its parent. A listed transcript that is gone is no chat. One
-# behind a directory the audit cannot search may still exist, so it is unknown, and so is an index
-# that cannot be read.
+# omp lists transcripts written outside the bucket store as absolute paths in custom-session-files (agent dir, or XDG_STATE_HOME/omp when it exists).
 INDEX="$HOME/.omp/agent/custom-session-files"
 chat "$FIXTURE/custom dir" custom "$FIXTURE"
 chat "$FIXTURE/custom dir/custom" Child "$CH/plain"
@@ -287,8 +263,7 @@ printf '%s' "$FIXTURE/gone/x.jsonl" >"$INDEX/4d5e6f7"
 audit custom-dir
 expect plain LAST_CHAT "$TODAY"
 expect plain BUCKET verify-recent-chat
-# Under a symlinked HOME omp lists every bucket transcript as well, under the HOME it was given.
-# The bucket scan already covers those, so one in another project's bucket stays out of the scan.
+# under a symlinked HOME omp also lists every bucket transcript there.
 printf '%s' "$SESSIONS/-another-project/other.jsonl" >"$INDEX/8a9b0c1"
 printf '%s' "$SESSIONS/-recent [one].worktree/own.jsonl" >"$INDEX/2d3e4f5"
 audit listed-buckets
@@ -319,9 +294,7 @@ mv "$INDEX" "$FIXTURE/state/omp/"
 audit state-index XDG_STATE_HOME="$FIXTURE/state"
 expect plain LAST_CHAT "$TODAY"
 
-# omp fills each unset variable from four .env files, the launch directory's, the agent
-# directory's, the config root's and the home directory's, and reads an OMP_ key in one as its PI_
-# alias. A store moved from one of them holds a recent chat the audit cannot see.
+# omp fills unset variables from four .env files (launch dir, agent dir, config root, home) and reads an OMP_ key as its PI_ alias.
 MOVED="$FIXTURE/moved store"
 chat "$MOVED/agent/sessions/-plain" moved "$CH/plain"
 chat "$MOVED/data/omp/sessions/-plain" moved "$CH/plain"
@@ -342,8 +315,6 @@ expect plain LAST_CHAT -
 expect plain BUCKET safe
 rm "$HOME/.env"
 
-# A store that cannot be read is unknown, never "no chat": the row holds for verification while
-# the stronger holds keep their own bucket.
 audit missing-store PI_CODING_AGENT_DIR="$FIXTURE/nowhere"
 expect plain LAST_CHAT '?'
 expect plain BUCKET verify-recent-chat
@@ -360,14 +331,10 @@ if [ "$(id -u)" != 0 ]; then
 	chmod 644 "$SESSIONS/-main repo/repo.jsonl"
 fi
 
-# Without TMPDIR nothing may land in the repository.
 audit no-tmpdir -u TMPDIR
 [ ! -e "$REPO/.pstack-scratch" ] || fail "scratch written inside the repo: $REPO/.pstack-scratch"
 [ -z "$(git -C "$REPO" status --porcelain --ignored)" ] || fail "the audit left files in the repo"
 
-# omp names the transcript it would write for a cwd without a model turn. A chat written at that
-# path has to reach the audit for a home, a temp and an absolute worktree, for a session started in
-# a subdirectory of one, and for one launched with --profile or --session-dir.
 probe() {
 	local file
 	wt "$1" "$2"
@@ -400,8 +367,7 @@ else
 	probe probe-sub "$CH/probe sub" "$CH/probe sub/src"
 	probe probe-sub-abs "$FIXTURE/probe:sub" "$FIXTURE/probe:sub/src"
 	probe probe-profile "$CH/probe profile" "$CH/probe profile" --profile live
-	# Under a symlinked HOME omp also lists each bucket transcript in custom-session-files, which would
-	# hide whether the audit finds the bucket itself.
+	# under a symlinked HOME omp also lists each bucket transcript in custom-session-files, hiding whether the bucket scan works.
 	rm -rf "$HOME/.omp/agent/custom-session-files" "$HOME/.omp/profiles/live/agent/custom-session-files"
 	audit live-omp
 	for name in "probe home" probe:temp probe:abs "probe sub" probe:sub "probe profile"; do

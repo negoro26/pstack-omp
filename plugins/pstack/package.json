@@ -1,6 +1,6 @@
 {
   "name": "pstack",
-  "version": "0.15.5000",
+  "version": "0.15.5100",
   "license": "MIT",
   "omp": {
     "extensions": [

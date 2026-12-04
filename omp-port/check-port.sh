@@ -166,7 +166,7 @@ runtime_contract() {
 	# There is no `hub` tool. omp's own builtin tool list, packages/coding-agent/src/tools/builtin-names.ts
 	# inside the binary, carries `wait` and no `hub`; the binary's only other `hub` is the `/hub`
 	# slash command that opens Agent Hub, a human-facing TUI. The probe is in PORTING.md under
-	# "Sibling coordination". An earlier tree claimed a `hub` tool with list/send/inbox/wait/cancel/
+	# "probes". An earlier tree claimed a `hub` tool with list/send/inbox/wait/cancel/
 	# jobs/start/logs/stop ops, read off a stale pi-coding-agent 17.x package, and this assertion
 	# enforced that claim. A sentence that names `hub` as a tool sends an agent to a primitive that
 	# is not there; `wait`, `proc://`, `write agent://<id>`, and named `bash` services are.

@@ -57,8 +57,8 @@ jobs:
       - name: Install pinned omp
         # OMP_SHA256 is the digest of asset omp-linux-x64 in can1357/oh-my-pi release OMP_TAG; bump both together.
         env:
-          OMP_TAG: v18.14.1
-          OMP_SHA256: 02d76a0cfeee473ffa387f50cf0378b0de1c44684c83e67ca27ba4d717cfb0d0
+          OMP_TAG: v19.8.15
+          OMP_SHA256: 22128f20eaf1b28b6970877548485120ce33061d40ef842622f4d532785d0b4e
         run: |
           dir="$RUNNER_TEMP/omp"
           mkdir -p "$dir"

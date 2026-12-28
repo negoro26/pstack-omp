@@ -55,6 +55,8 @@ const shapes = [
 const contract = await readFile(join(plugin, "skills", "pstack-omp", "SKILL.md"), "utf8");
 const defaults = [...contract.matchAll(/`([a-z]+(?:\.\w+)+)` = `([^`]+)`/g)].map(([, key, value]) => [key, value]);
 
+const roster = [...contract.matchAll(/^\| [^|]+ \| `([^`]+)` \|/gm)].map(([, name]) => name);
+
 const systemPrompt = (body) =>
   body.messages.filter((m) => m.role === "system").map((m) => text(m.content)).join("\n");
 
@@ -227,7 +229,12 @@ async function leg(shape) {
       tasks: [{ name: "Probe", agent: "poteto-agent", task: "smoke: child probe", solutionSpace: "one fix: given" }],
     };
     const [parent] = await turn(`tool:task ${JSON.stringify(spawnCall)}`);
-    const item = parent.tools.find((tool) => tool.function.name === "task").function.parameters.properties.tasks.items;
+    const taskTool = parent.tools.find((tool) => tool.function.name === "task").function;
+    assert(roster.length > 0, "pstack-omp's role table names no agent");
+    for (const name of roster) {
+      assert(taskTool.description.includes(`\`${name}\``), `pstack-omp prefers agent ${name}, which a stock roster lacks`);
+    }
+    const item = taskTool.parameters.properties.tasks.items;
     assert(item.required.includes("solutionSpace"), "a task item no longer requires solutionSpace");
     for (const field of ["model", "effort", "isolated", "outputSchema"]) {
       assert(!(field in item.properties), `a stock task item exposes ${field}, which pstack-omp says is hidden`);
@@ -238,6 +245,7 @@ async function leg(shape) {
     assert(childRequest(), "poteto-agent never ran without task, so it is missing or can spawn by default");
     assert(JSON.stringify(childRequest().messages).includes("smoke: child probe"), "the request without task is not the child's");
     assert(!toolNames(childRequest()).includes("yield"), "a stock child has yield, which pstack-omp says it lacks");
+    assert(toolNames(childRequest()).includes("write"), "a stock child has no write, so it cannot message its parent");
 
     child.stdin.end();
     assert((await exited) === 0, "omp did not exit cleanly");
@@ -260,7 +268,7 @@ for (const shape of shapes) {
       `smoke-plugin: PASS  ${version.stdout.trim()} via ${shape.name}: ${skills.length}/${skills.length} skills ` +
         "registered; /poteto-mode on/off recorded; pinned system prompt names skill://poteto-mode; " +
         "pstackpolicy refused the force-push to main and git never pushed; gh pr merge reached gh; pin reloaded on new_session; " +
-        `${defaults.length} stated defaults match; a stock poteto-agent child has neither task nor yield`,
+        `${defaults.length} stated defaults and ${roster.length} role agents match; a stock poteto-agent child has write but neither task nor yield`,
     );
   } catch (error) {
     console.error(`smoke-plugin: FAIL  ${version.stdout.trim()} via ${shape.name}: ${error.message}`);

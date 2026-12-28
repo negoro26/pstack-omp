@@ -50,9 +50,10 @@ Results auto-deliver. Full output is at `agent://<id>`, a nested child's at `age
 - `solutionSpace` is required: one line on whether the fix is given or which causes and designs remain open.
 - Agent frontmatter or `task.agentModelOverrides` selects the model. Pass `model` only if the schema exposes it, with a listed value, and not for an agent that has an override. Claim model diversity only from the resolved models.
 - Concurrent writers get disjoint paths, `isolated: true` if exposed, or their own worktrees. Never switch branches in a shared checkout.
+- Workers do not run shared formatters, linters, or project-wide suites unless the brief assigns it. Do not validate while a sibling is still editing.
 - Steer or revive a worker with a write to `agent://<id>`, and cancel it with a write to `proc://<id>/kill`. Call `wait` only when nothing else is left to do.
 
-**A subagent cannot spawn by default.** When a step needs a spawn and you have no `task`, message your parent with the step, branch, and scope. The parent runs it and returns the result. Do not do an independent review yourself.
+**A subagent cannot spawn by default.** When a step needs a spawn and you have no `task`, message your parent with the step, branch, and scope. The parent runs it and returns the result. If you cannot message, put the step in your final message. Do not do an independent review yourself.
 
 Defaults, which the operator may have changed:
 

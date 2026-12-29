@@ -70,7 +70,7 @@ Put the role and checkout in the `vibe_spawn` prompt. Workers share one checkout
 ## Eval and processes
 
 - `workpool()` serves a long item stream. The first full drain closes it, so push the whole batch while it is active.
-- To answer the same yes/no or category question about many items, use eval `judge_batch()`, not workers.
+- For a yes/no or category question that each item's text alone can answer, use eval `judge_batch()`, not workers, and check `failed()`.
 - `browser` and `computer` are eval preludes. Observe again after every navigation or UI change.
 - A server or other long-running process is a `bash` call with a unique `name` and a `ready` condition. Read `proc://<name>`, and stop it with a write to `proc://<name>/kill`. After a readiness timeout, read the log before calling it a failure.
 

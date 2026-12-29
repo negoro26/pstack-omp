@@ -117,7 +117,7 @@ Not in pstack:
 
 - Prose cleanup uses `skill://unslop`. Diagnostics use the project's documented read-only checks, with LSP diagnostics only when a live server is configured. OMP exposes browser interaction through its eval prelude and CLI interaction through named bash services and `proc://`. Do not run `omp cleanse` as a diagnostic check.
 - `/loop` is an OMP runtime command when exposed. Skill authoring uses the [authoring playbook](../poteto-mode/playbooks/authoring-a-skill.md); there is no assumed Cursor `/create-skill` command.
-- pstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
+- pstack has no `/orchestrate` skill. omp reacts to five lowercase words the user types in a prompt, also after `/poteto-mode` or `/skill:<name>`. `ultrathink` asks for more reasoning and `chillax` for less. Both cost almost nothing and suit any playbook. `orchestrate`, `workflowz`, and `jevify` add 4 to 8 KB of omp's own instructions. `orchestrate` and `workflowz` set their own delegation rules, so do not combine them with `/poteto-mode`. `jevify` suits sorting a long list by one question. A word an agent or a skill writes triggers nothing.
 
 ## Playbooks and principles
 

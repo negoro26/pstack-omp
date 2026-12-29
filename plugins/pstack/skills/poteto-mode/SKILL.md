@@ -85,7 +85,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-`poteto-mode` selects the playbook, step order, canonical role, and lifecycle protocol. `skill://pstack-omp` is authoritative for every delegation instruction in this catalog, including imported task-shaped examples. Resolve roles against the live roster; bundled agent names are optional, never mandatory. Use a discovered `poteto-agent` for a subagent you start directly inside a playbook step. The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) name their own roles. Respect them. Only pass fields exposed by the current tool schema.
+Use `poteto-agent` for a subagent you start directly inside a playbook step, or the default worker when the roster lacks it. The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) name their own roles. Respect them.
 
 Batch independent work. Give each participant a standalone brief and explicit write ownership. The root starts all participants and independent reviewers; workers do not start children. Review and design panels default to three runners, each on a different configured model family when the roster supplies one. `poteto-agent` runs on the parent chat model unless `task.agentModelOverrides` binds it. Keep required independent contexts and report missing model diversity. Do not change operator configuration to satisfy a skill example.
 

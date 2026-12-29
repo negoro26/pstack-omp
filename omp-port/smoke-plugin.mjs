@@ -246,6 +246,10 @@ async function leg(shape) {
     assert(JSON.stringify(childRequest().messages).includes("smoke: child probe"), "the request without task is not the child's");
     assert(!toolNames(childRequest()).includes("yield"), "a stock child has yield, which pstack-omp says it lacks");
     assert(toolNames(childRequest()).includes("write"), "a stock child has no write, so it cannot message its parent");
+    assert(
+      JSON.stringify(childRequest().messages).includes("## Non-negotiables"),
+      "autoloadSkills did not load poteto-mode into poteto-agent",
+    );
 
     child.stdin.end();
     assert((await exited) === 0, "omp did not exit cleanly");
@@ -268,7 +272,7 @@ for (const shape of shapes) {
       `smoke-plugin: PASS  ${version.stdout.trim()} via ${shape.name}: ${skills.length}/${skills.length} skills ` +
         "registered; /poteto-mode on/off recorded; pinned system prompt names skill://poteto-mode; " +
         "pstackpolicy refused the force-push to main and git never pushed; gh pr merge reached gh; pin reloaded on new_session; " +
-        `${defaults.length} stated defaults and ${roster.length} role agents match; a stock poteto-agent child has write but neither task nor yield`,
+        `${defaults.length} stated defaults and ${roster.length} role agents match; a stock poteto-agent child has poteto-mode and write but neither task nor yield`,
     );
   } catch (error) {
     console.error(`smoke-plugin: FAIL  ${version.stdout.trim()} via ${shape.name}: ${error.message}`);

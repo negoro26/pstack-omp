@@ -52,6 +52,11 @@ const shapes = [
   },
 ];
 
+const contract = await readFile(join(plugin, "skills", "pstack-omp", "SKILL.md"), "utf8");
+const defaults = [...contract.matchAll(/`([a-z]+(?:\.\w+)+)` = `([^`]+)`/g)].map(([, key, value]) => [key, value]);
+
+const roster = [...contract.matchAll(/^\| [^|]+ \| `([^`]+)` \|/gm)].map(([, name]) => name);
+
 const systemPrompt = (body) =>
   body.messages.filter((m) => m.role === "system").map((m) => text(m.content)).join("\n");
 
@@ -96,10 +101,18 @@ async function leg(shape) {
       assert(ran.status === 0, `omp ${argv.join(" ")} exited ${ran.status}: ${ran.stderr.trim()}`);
     }
 
+    assert(defaults.length > 0, "pstack-omp states no setting defaults");
+    for (const [key, stated] of defaults) {
+      const ran = spawnSync(omp, ["config", "get", key], { cwd: home, env, encoding: "utf8" });
+      assert(ran.status === 0, `omp config get ${key} exited ${ran.status}: ${ran.stderr.trim()}`);
+      const actual = ran.stdout.trim();
+      assert(actual === stated, `pstack-omp says ${key} = ${stated}, omp defaults to ${actual}`);
+    }
+
     child = spawn(
       omp,
       [
-        "--mode", "rpc", "--no-session", "--no-title", "--no-lsp", "--no-rules", "--tools", "bash",
+        "--mode", "rpc", "--no-session", "--no-title", "--no-lsp", "--no-rules", "--tools", "bash,task",
         "--approval-mode", "yolo", "--model", "smoke/scripted", ...shape.args,
       ],
       { cwd: home, env, stdio: ["pipe", "pipe", "pipe"] },
@@ -210,6 +223,34 @@ async function leg(shape) {
     await command("/poteto-mode status");
     assert(notices.at(-1) === "poteto-mode: not pinned", `the pin survived new_session (${notices.at(-1)})`);
 
+    const toolNames = (body) => (body.tools ?? []).map((tool) => tool.function.name);
+    const spawnCall = {
+      context: "smoke",
+      tasks: [{ name: "Probe", agent: "poteto-agent", task: "smoke: child probe", solutionSpace: "one fix: given" }],
+    };
+    const [parent] = await turn(`tool:task ${JSON.stringify(spawnCall)}`);
+    const taskTool = parent.tools.find((tool) => tool.function.name === "task").function;
+    assert(roster.length > 0, "pstack-omp's role table names no agent");
+    for (const name of roster) {
+      assert(taskTool.description.includes(`\`${name}\``), `pstack-omp prefers agent ${name}, which a stock roster lacks`);
+    }
+    const item = taskTool.parameters.properties.tasks.items;
+    assert(item.required.includes("solutionSpace"), "a task item no longer requires solutionSpace");
+    for (const field of ["model", "effort", "isolated", "outputSchema"]) {
+      assert(!(field in item.properties), `a stock task item exposes ${field}, which pstack-omp says is hidden`);
+    }
+    const childRequest = () =>
+      model.requests.find((body) => body.tools?.length > 0 && !toolNames(body).includes("task"));
+    for (let waited = 0; !childRequest() && waited < 15_000; waited += 100) await Bun.sleep(100);
+    assert(childRequest(), "poteto-agent never ran without task, so it is missing or can spawn by default");
+    assert(JSON.stringify(childRequest().messages).includes("smoke: child probe"), "the request without task is not the child's");
+    assert(!toolNames(childRequest()).includes("yield"), "a stock child has yield, which pstack-omp says it lacks");
+    assert(toolNames(childRequest()).includes("write"), "a stock child has no write, so it cannot message its parent");
+    assert(
+      JSON.stringify(childRequest().messages).includes("## Non-negotiables"),
+      "autoloadSkills did not load poteto-mode into poteto-agent",
+    );
+
     child.stdin.end();
     assert((await exited) === 0, "omp did not exit cleanly");
   } catch (error) {
@@ -230,7 +271,8 @@ for (const shape of shapes) {
     console.log(
       `smoke-plugin: PASS  ${version.stdout.trim()} via ${shape.name}: ${skills.length}/${skills.length} skills ` +
         "registered; /poteto-mode on/off recorded; pinned system prompt names skill://poteto-mode; " +
-        "pstackpolicy refused the force-push to main and git never pushed; gh pr merge reached gh; pin reloaded on new_session",
+        "pstackpolicy refused the force-push to main and git never pushed; gh pr merge reached gh; pin reloaded on new_session; " +
+        `${defaults.length} stated defaults and ${roster.length} role agents match; a stock poteto-agent child has poteto-mode and write but neither task nor yield`,
     );
   } catch (error) {
     console.error(`smoke-plugin: FAIL  ${version.stdout.trim()} via ${shape.name}: ${error.message}`);

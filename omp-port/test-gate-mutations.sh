@@ -202,6 +202,10 @@ mutate_required_item_field() {
 	sed -i 's/solutionSpace/spaceField/g' "$FIXTURE/skills/pstack-omp/SKILL.md"
 }
 
+mutate_contract_size() {
+	head -c 9500 /dev/zero | tr '\0' x >>"$FIXTURE/skills/omp-mechanics/SKILL.md"
+}
+
 mutate_veto_provenance() {
 	sed -i 's/ships no `session_stop` veto/ships a session_stop veto/' "$FIXTURE/README.md"
 }
@@ -390,6 +394,7 @@ start_case 'bare skill command with arguments' 'skill command form' '`/sharpen <
 start_case 'bare skill command in prose' 'skill command form' 'Type /how with' contracts mutate_bare_skill_prose
 start_case 'paths, longer names, and poteto-mode' '' '' contracts mutate_not_a_skill_command
 start_case 'required item field' 'runtime contract fields' 'solutionSpace' contracts mutate_required_item_field
+start_case 'contract over its size cap' 'contract size' 'over the 9500 cap' contracts mutate_contract_size
 start_case 'external veto provenance' 'external capability provenance' '' contracts mutate_veto_provenance
 start_case 'shared exemption fragment' 'stale exemptions' 'matches 2 rules' contracts mutate_shared_fragment
 start_case 'whitespace exemption row' 'stale exemptions' 'blank' contracts mutate_whitespace_exemption

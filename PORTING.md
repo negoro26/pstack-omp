@@ -33,11 +33,13 @@ nothing vetoes a malformed subagent result. neither extension registers `session
 
 ## probes
 
-state the probe, not the version.
+state the probe, not the version. `smoke-plugin.mjs` is the probe for `skill://pstack-omp`. it compares every `` `setting` = `value` `` there with the defaults of the omp on PATH, and checks which fields and tools a stock `task` call and its child get. a failure after an omp bump means the contract is wrong, so fix the contract. `gate.yml` pins the omp it runs on; bump that pin when you upgrade omp.
+
+`contract size` in `check-port.sh` caps `pstack-omp` and `omp-mechanics`, because pinned sessions load them. cut text before raising the cap.
 
 ```bash
 grep -c -a -F 'Pin or unpin a mode skill' "$(command -v omp)"   # nonzero: omp pins modes natively, retire potetomode
 grep -a -A40 'src/tools/builtin-names.ts' "$(readlink -f "$(command -v omp)")"   # builtin tools: wait, no hub
 ```
 
-maintainer install: `omp plugin link <checkout>/plugins/pstack`, live with no relink. user install and the agent symlinks are in `plugins/pstack/README.md`.
+maintainer install: `omp plugin link <checkout>/plugins/pstack`, live with no relink. user install is in `plugins/pstack/README.md`.

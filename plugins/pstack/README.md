@@ -10,23 +10,9 @@ Every skill but `omp-mechanics` and `pstack-omp` is built from upstream. Those t
 /marketplace install pstack@pstack-omp
 ```
 
-That loads every skill and both extensions, `potetomode` and `pstackpolicy`. The two agents are optional.
-A marketplace plugin's `agents/` directory is scanned only through the
-`claude-plugins` discovery provider, and enabling that provider also loads every Claude Code
-plugin cached under `~/.claude/plugins`. Link the agents into omp's native root instead:
-
-```
-mkdir -p ~/.omp/agent/agents
-ln -s ../../plugins/node_modules/pstack/agents/poteto-agent.md  ~/.omp/agent/agents/poteto-agent.md
-ln -s ../../plugins/node_modules/pstack/agents/comment-sicko.md ~/.omp/agent/agents/comment-sicko.md
-```
-
-`node_modules/pstack` is the symlink the marketplace install maintains, so `/marketplace upgrade`
-moves the agents with it. Check with a fresh session:
-
-```
-omp -p --no-session --thinking off "Do not call any tool. List every agent name in the task tool's Available Agents section."
-```
+That loads every skill, both extensions (`potetomode` and `pstackpolicy`), and both agents. The
+agents come through omp's `claude-plugins` provider, which is on by default. If you listed it in
+`disabledProviders`, the skills fall back to the default worker.
 
 Then `/poteto-mode on`, or `alt+shift+t`, or `omp -p --poteto '...'` for headless runs.
 
@@ -83,9 +69,9 @@ finite-command path and hands back a job id. Cursor transcripts become
 `~/.omp/agent/sessions/`, and worker output is read at `agent://<id>`. No skill names a vendor
 model. Name a capability, bind it once in `modelRoles`, pick the chat model with `/model`.
 
-Judged roles return a typed result, not prose: `arena`'s cross-judge, `interrogate`'s reviewers,
-and `reflect`'s synthesizer each pass an explicit `outputSchema`, and the verdict is read from the
-spawn's structured result. In `shipping` and `babysit`, GitHub PRs and issues are read through the built-in URL schemes
+Judged roles return a verdict line and its evidence as their final message, because omp hides
+`outputSchema` unless `task.structured` is on. By default a subagent cannot spawn its own, so a
+worker that needs a spawn asks the root to run that step. In `shipping` and `babysit`, GitHub PRs and issues are read through the built-in URL schemes
 (`pr://<n>`, `pr://<n>/diff`, `issue://<n>`) while the forge client stays the only writer. A
 refilling fan-out uses a work pool rather than a fixed batch. `checkpoint` is used only for what it
 does, which is collapsing conversation context.

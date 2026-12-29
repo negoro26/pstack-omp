@@ -12,7 +12,7 @@ Bundled skills live at `../<name>/SKILL.md` from this file, so put this file's a
 
 ## Non-negotiables
 
-**Read `skill://omp-mechanics` and `skill://pstack-omp` right after this file.** `pstack-omp` is the sole live task, vibe, eval, and runtime contract. `omp-mechanics` keeps only pstack-specific OMP deltas.
+**Read `skill://pstack-omp` before you delegate.** It is the only contract for spawning, steering, and collecting workers. Read the matching section of `skill://omp-mechanics` when a workflow uses LSP, a debugger, transcripts, or model choice.
 
 The Principles section below grounds every trigger. In your reply, name each principle that shaped a decision and the specific choice it changed. Cite only principles whose leaf SKILL.md you read this session.
 
@@ -85,11 +85,11 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-`poteto-mode` selects the playbook, step order, canonical role, and lifecycle protocol. `skill://pstack-omp` is authoritative for every delegation instruction in this catalog, including imported task-shaped examples. Resolve roles against the live roster; bundled agent names are optional, never mandatory. Use a discovered `poteto-agent` for a subagent you start directly inside a playbook step. The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) name their own roles. Respect them. Only pass fields exposed by the current tool schema.
+Use `poteto-agent` for a subagent you start directly inside a playbook step, or the default worker when the roster lacks it. The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) name their own roles. Respect them.
 
-Batch genuinely independent work when supported. Give each participant a standalone brief and explicit write ownership. The root starts additional participants and independent reviewers; ordinary workers do not start children. Runtime role configuration selects models for every spawn, on any worker surface. Review and design panels default to three runners, each on a different configured model family when the roster supplies one. A role with no override entry runs on its agent's frontmatter model, then on the parent chat model. The bundled `poteto-agent` ships without a model line, so it inherits the parent chat model unless an override binds it. Preserve required independent contexts and report unavailable model diversity honestly. Do not change operator configuration merely to satisfy a skill example.
+Batch independent work. Give each participant a standalone brief and explicit write ownership. The root starts all participants and independent reviewers; workers do not start children. Review and design panels default to three runners, each on a different configured model family when the roster supplies one. `poteto-agent` runs on the parent chat model unless `task.agentModelOverrides` binds it. Keep required independent contexts and report missing model diversity. Do not change operator configuration to satisfy a skill example.
 
-Model selection belongs to `task.agentModelOverrides` and agent frontmatter, not to routed-skill task fields. The defaults below name capabilities, not slugs.
+The defaults below name capabilities, not slugs.
 
 - Code, prose, and judgment: your default judgment model.
 - Trivial mechanical edits: your fast code model.
@@ -97,7 +97,7 @@ Model selection belongs to `task.agentModelOverrides` and agent frontmatter, not
 
 **Your strongest judgment model is an exception.** It runs outside a panel only when the user named it for this task or two runs of the same brief on your default judgment model at `xhigh` failed its check. Say which. Difficulty alone never qualifies.
 
-**Match the role to the job.** Resolve the required capability against the live agent roster and use that agent's configured reasoning and speed. Pass a per-spawn `effort` only when the live task schema exposes it. When it does, panel seats keep their configured level, any other role goes up one level for the hardest or subtlest work, down one for judgment, and down two or more for routine work, and no role runs above `xhigh`. Verification always runs on the agent the swarm worker role resolves to. Agent frontmatter or `task.agentModelOverrides[<exact-name>]` selects the model. Do not adjust a per-call slug, retry a family default, or change operator configuration to satisfy an example. Report unavailable diversity honestly.
+**Match the role to the job.** Use the listed agent that fits the role, on its configured model and effort. When the `task` schema exposes `effort`, panel seats keep their configured level, any other role goes up one level for the hardest or subtlest work, down one for judgment, and down two or more for routine work, and no role runs above `xhigh`. Verification always runs on the agent the swarm worker role resolves to.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 

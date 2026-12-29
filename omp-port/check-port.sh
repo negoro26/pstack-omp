@@ -188,28 +188,34 @@ runtime_contract() {
 
 	bad=""
 	contract=skills/pstack-omp/SKILL.md
+	CONTRACT_MAX_BYTES=9500
 	for required in \
 		'solutionSpace' \
-		'kernel-defined' \
-		'eval.tools.enabled' \
-		'names the yield tool' \
-		'`error` for a failure' \
-		'three reminder prompts' \
-		'task.isolation.enabled' \
-		'task.enableEffort' \
-		'task.batch' \
-		'task.maxRecursionDepth' \
-		'task.softRequestBudget' \
-		'task.maxRuntimeMs' \
-		'task.maxConcurrency' \
-		'task.agentIdleTtlMs'; do
+		'A subagent cannot spawn by default' \
+		'final message is its result' \
+		'`task.structured` = ' \
+		'`task.perCallModel` = ' \
+		'`task.isolation.enabled` = ' \
+		'`task.enableEffort` = ' \
+		'`task.batch` = ' \
+		'`task.maxRecursionDepth` = ' \
+		'`task.softRequestBudget` = ' \
+		'`task.maxConcurrency` = '; do
 		grep -qF "$required" "$contract" || bad="$bad"'pstack-omp runtime contract lacks '"$required"$'\n'
 	done
 	if [ -n "$bad" ]; then
 		report "runtime contract fields" "FAIL"
 		while read -r line; do [ -n "$line" ] && violate "$line"; done <<<"$bad"
 	else
-		report "runtime contract fields" "PASS  required item fields, the yield call, and the gating settings are named"
+		report "runtime contract fields" "PASS  required item fields, the result channel, and the gating defaults are named"
+	fi
+
+	size=$(cat "$contract" skills/omp-mechanics/SKILL.md | wc -c)
+	if [ "$size" -gt "$CONTRACT_MAX_BYTES" ]; then
+		report "contract size" "FAIL"
+		violate "pstack-omp and omp-mechanics are $size bytes, over the $CONTRACT_MAX_BYTES cap; cut text"
+	else
+		report "contract size" "PASS  $size of $CONTRACT_MAX_BYTES bytes"
 	fi
 
 	bad=$(grep -riEn '(start|spawn|launch|run|use|gets?) (one|a single) [^.]*(subagent|worker|judge|synthesizer|explainer|investigator|reviewer|owner|watcher|comment review)|(^|[.!?] )one [^.]{0,40}subagent per |gets? (a|an) (owner|watcher) subagent|one item in `tasks\[\]`' --include='*.md' "${SCOPE[@]}" 2>/dev/null | grep -vE '^skills/(pstack-omp|omp-mechanics)/' | awk '{ s = tolower($0); if (s ~ /all items in `tasks\[\]`/ || s ~ /one item per [^.]* in `tasks\[\]`/) next; if (s !~ /one `task` call with one item in `tasks\[\]`,? (and |)(one|the) required shared `context`/) print }' || true)

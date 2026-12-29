@@ -62,6 +62,7 @@ Defaults, which the operator may have changed:
 - `task.batch` = `true`. When it is off, each call spawns one worker and has no `context`.
 - `task.softRequestBudget` = `200`. The worker gets a wrap-up notice there and is stopped at 1.5 times that. `scout` and `sonic` have a budget of 100, so split long work.
 - `task.maxConcurrency` = `32`. Extra spawns queue.
+- `task.capEffortAtParent` = `true`. No worker thinks harder than its parent.
 
 ## Vibe contract
 
